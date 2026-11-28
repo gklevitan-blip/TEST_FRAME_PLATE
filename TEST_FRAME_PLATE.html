@@ -679,101 +679,52 @@
 <script>
 const DATA = {
   text: {
-    "RED": { hue:0, params:"hue=0, L 238-204, MAX=255, S=100%, шаг=4.9, C* 13-42, 13-40%", list:["FFDDDD:238","FFD3D3:233","FFC9C9:228","FFBFBF:223","FFB7B7:219","FFADAD:214","FFA3A3:209","FF9999:204"] },
-    "PEACH": { hue:20, params:"hue=20, L 234-188, MAX=255, S=100%, шаг=6.6, C* 13-46, 16-53%", list:["FFE3D5:234","FFDAC7:227","FFD2BB:221","FFC8AD:214","FFC0A1:208","FFB793:201","FFAF87:195","FFA679:188"] },
-    "ORANGE": { hue:30, params:"hue=30, L 230-182, MAX=255, S=100%, шаг=6.9, C* 16-51, 20-57%", list:["FFE6CD:230","FFDFBF:223","FFD8B1:216","FFD1A3:209","FFCB97:203","FFC489:196","FFBD7B:189","FFB66D:182"] },
-    "BEIGE": { hue:35, params:"hue=35, L 228-181, MAX=255, S=100%, шаг=6.7, C* 18-53, 21-58%", list:["FFE9C9:228","FFE3BB:221","FFDEAF:215","FFD8A1:208","FFD293:201","FFCC85:194","FFC779:188","FFC16B:181"] },
-    "YELLOW": { hue:55, params:"hue=55, L 225-181, MAX=255, S=86%, шаг=6.3, C* 24-58, 20-50%", list:["FBF6C7:225","FAF5BC:219","F9F3AF:212","F8F1A4:206","F7EF99:200","F6EE8E:194","F5EC81:187","F5EA75:181"] },
-    "LEMON": { hue:60, params:"hue=60, L 224-185, MAX=255, S=80%, шаг=5.6, C* 25-56, 19-44%", list:["F9F9C7:224","F8F8BC:218","F7F7B3:213","F5F5A9:207","F4F4A0:202","F3F395:196","F2F28C:191","F1F181:185"] },
-    "OLIVE": { hue:70, params:"hue=70, L 224-183, MAX=255, S=80%, шаг=5.9, C* 25-58, 19-45%", list:["F1F9C7:224","EEF8BC:218","EBF6B2:212","E8F5A7:206","E6F49E:201","E3F393:195","E0F288:189","DDF17D:183"] },
-    "SALAT": { hue:90, params:"hue=90, L 229-197, MAX=255, S=80%, шаг=4.6, C* 23-50, 16-36%", list:["E5FAD0:229","E0F9C7:224","DCF8C0:220","D7F7B7:215","D3F6B0:211","CEF5A7:206","CAF4A0:202","C5F397:197"] },
-    "GREEN": { hue:120, params:"hue=120, L 232-200, MAX=255, S=80%, шаг=4.6, C* 23-55, 14-35%", list:["D6FAD6:232","CDF9CD:227","C5F9C5:223","BCF8BC:218","B5F7B5:214","ACF6AC:209","A5F5A5:205","9CF49C:200"] },
-    "MINT": { hue:155, params:"hue=155, L 236-204, MAX=255, S=100%, шаг=4.6, C* 16-41, 15-40%", list:["D9FFEF:236","CFFFEB:231","C7FFE8:227","BDFFE4:222","B5FFE0:218","ABFFDC:213","A3FFD9:209","99FFD5:204"] },
-    "CYAN": { hue:180, params:"hue=180, L 234-194, MAX=255, S=100%, шаг=5.7, C* 14-36, 16-48%", list:["D5FFFF:234","C9FFFF:228","BFFFFF:223","B3FFFF:217","A7FFFF:211","9BFFFF:205","91FFFF:200","85FFFF:194"] },
-    "AZURE": { hue:220, params:"hue=220, L 232-203, MAX=255, S=100%, шаг=4.1, C* 17-38, 18-41%", list:["D1E0FF:232","C9DBFF:228","C1D6FF:224","B9D0FF:220","AFCAFF:215","A7C4FF:211","9FBFFF:207","97BAFF:203"] },
-    "BLUE": { hue:240, params:"hue=240, L 236-216, MAX=255, S=100%, шаг=2.9, C* 20-42, 15-31%", list:["D9D9FF:236","D3D3FF:233","CDCDFF:230","C7C7FF:227","C3C3FF:225","BDBDFF:222","B7B7FF:219","B1B1FF:216"] },
-    "PURPLE": { hue:280, params:"hue=280, L 238-218, MAX=255, S=100%, шаг=2.9, C* 19-43, 13-29%", list:["F4DDFF:238","F2D7FF:235","F0D1FF:232","EECBFF:229","ECC7FF:227","EAC1FF:224","E8BBFF:221","E6B5FF:218"] },
-    "ROSE": { hue:320, params:"hue=320, L 242-217, MAX=255, S=100%, шаг=3.6, C* 13-38, 10-30%", list:["FFE5F6:242","FFDDF4:238","FFD7F2:235","FFCFEF:231","FFC9ED:228","FFC1EA:224","FFBBE8:221","FFB3E6:217"] },
-    "GRASS": { hue:100, params:"hue=100, L 230-198, MAX=255, S=80%, шаг=4.6, C* 23-52, 16-36%", list:["DFFAD2:230","D9F9C9:225","D4F8C2:221","CEF7B9:216","C9F6B2:212","C2F5A9:207","BDF5A1:203","B7F498:198"] },
-    "BEIGE_LIGHT": { hue:39, params:"hue=39, L 228-180, MAX=255, S=50%, шаг=6.9, C* 10-28, 11-29%", list:["F2E8D7:228","EEE2CC:221","EBDCC2:214","E7D6B7:207","E4D1AE:201","E1CBA3:194","DDC599:187","DABF8F:180"] },
-    "BLUE_LIGHT_1": { hue:190, params:"hue=190, L 234-186, MAX=255, S=100%, шаг=6.9, C* 12-34, 16-54%", list:["D5F8FF:234","C7F6FF:227","B9F3FF:220","ABF1FF:213","9FEFFF:207","91EDFF:200","83EAFF:193","75E8FF:186"] },
-    "BLUE_LIGHT_2": { hue:200, params:"hue=200, L 232-185, MAX=255, S=100%, шаг=6.7, C* 13-35, 18-55%", list:["D1F0FF:232","C3EBFF:225","B7E7FF:219","A9E2FF:212","9BDEFF:205","8DD9FF:198","81D5FF:192","73D0FF:185"] },
-    "YELLOW_WARM": { hue:40, params:"hue=40, L 226-180, MAX=255, S=100%, шаг=6.6, C* 21-56, 23-59%", list:["FFECC5:226","FFE7B7:219","FFE3AB:213","FFDE9D:206","FFDA91:200","FFD683:193","FFD277:187","FFCD69:180"] },
-    "BORDEAUX": { hue:340, params:"hue=340, L 240-207, MAX=255, S=100%, шаг=4.7, C* 12-40, 12-38%", list:["FFE1EB:240","FFD7E4:235","FFCFDF:231","FFC5D8:226","FFBBD2:221","FFB1CB:216","FFA9C6:212","FF9FBF:207"] },
+    "YELLOW": { hue:55, params:"hue=55, L=228-186, MAX=255, S=100%, шаг=6.0, C*=25-62", list:["FFFBC9:228","FFFABD:222","FFF9B1:216","FFF8A5:210","FFF799:204","FFF58D:198","FFF581:192","FFF475:186"] },
+    "LEMON": { hue:60, params:"hue=60, L=228-189, MAX=255, S=100%, шаг=5.6, C*=27-64", list:["FFFFC9:228","FFFFBD:222","FFFFB3:217","FFFFA7:211","FFFF9D:206","FFFF91:200","FFFF87:195","FFFF7B:189"] },
+    "AZURE": { hue:220, params:"hue=220, L=232-203, MAX=255, S=100%, шаг=4.1, C*=17-38", list:["D1E0FF:232","C9DBFF:228","C1D6FF:224","B9D0FF:220","AFCAFF:215","A7C4FF:211","9FBFFF:207","97BAFF:203"] },
+    "BLUE": { hue:240, params:"hue=240, L=236-216, MAX=255, S=100%, шаг=2.9, C*=20-42", list:["D9D9FF:236","D3D3FF:233","CDCDFF:230","C7C7FF:227","C3C3FF:225","BDBDFF:222","B7B7FF:219","B1B1FF:216"] },
+    "RED": { hue:0, params:"hue=0, L=238-204, MAX=255, S=100%, шаг=4.9, C*=13-42", list:["FFDDDD:238","FFD3D3:233","FFC9C9:228","FFBFBF:223","FFB7B7:219","FFADAD:214","FFA3A3:209","FF9999:204"] },
+    "PEACH": { hue:20, params:"hue=20, L=234-188, MAX=255, S=100%, шаг=6.6, C*=13-46", list:["FFE3D5:234","FFDAC7:227","FFD2BB:221","FFC8AD:214","FFC0A1:208","FFB793:201","FFAF87:195","FFA679:188"] },
+    "ORANGE": { hue:30, params:"hue=30, L=230-182, MAX=255, S=100%, шаг=6.9, C*=16-51", list:["FFE6CD:230","FFDFBF:223","FFD8B1:216","FFD1A3:209","FFCB97:203","FFC489:196","FFBD7B:189","FFB66D:182"] },
+    "BEIGE": { hue:35, params:"hue=35, L=228-181, MAX=255, S=100%, шаг=6.7, C*=18-53", list:["FFE9C9:228","FFE3BB:221","FFDEAF:215","FFD8A1:208","FFD293:201","FFCC85:194","FFC779:188","FFC16B:181"] },
+    "BEIGE_LIGHT": { hue:39, params:"hue=39, L=228-180, MAX=255, S=50%, шаг=6.9, C*=10-28", list:["F2E8D7:228","EEE2CC:221","EBDCC2:214","E7D6B7:207","E4D1AE:201","E1CBA3:194","DDC599:187","DABF8F:180"] },
+    "YELLOW_WARM": { hue:40, params:"hue=40, L=226-180, MAX=255, S=100%, шаг=6.6, C*=21-56", list:["FFECC5:226","FFE7B7:219","FFE3AB:213","FFDE9D:206","FFDA91:200","FFD683:193","FFD277:187","FFCD69:180"] },
+    "SALAT": { hue:90, params:"hue=90, L=229-197, MAX=255, S=80%, шаг=4.6, C*=23-50", list:["E5FAD0:229","E0F9C7:224","DCF8C0:220","D7F7B7:215","D3F6B0:211","CEF5A7:206","CAF4A0:202","C5F397:197"] },
+    "GRASS": { hue:100, params:"hue=100, L=230-198, MAX=255, S=80%, шаг=4.6, C*=23-52", list:["DFFAD2:230","D9F9C9:225","D4F8C2:221","CEF7B9:216","C9F6B2:212","C2F5A9:207","BDF5A1:203","B7F498:198"] },
+    "GREEN": { hue:120, params:"hue=120, L=232-200, MAX=255, S=80%, шаг=4.6, C*=23-55", list:["D6FAD6:232","CDF9CD:227","C5F9C5:223","BCF8BC:218","B5F7B5:214","ACF6AC:209","A5F5A5:205","9CF49C:200"] },
+    "MINT": { hue:155, params:"hue=155, L=236-204, MAX=255, S=100%, шаг=4.6, C*=16-41", list:["D9FFEF:236","CFFFEB:231","C7FFE8:227","BDFFE4:222","B5FFE0:218","ABFFDC:213","A3FFD9:209","99FFD5:204"] },
+    "CYAN": { hue:180, params:"hue=180, L=234-194, MAX=255, S=100%, шаг=5.7, C*=14-36", list:["D5FFFF:234","C9FFFF:228","BFFFFF:223","B3FFFF:217","A7FFFF:211","9BFFFF:205","91FFFF:200","85FFFF:194"] },
+    "BLUE_LIGHT_1": { hue:190, params:"hue=190, L=234-186, MAX=255, S=100%, шаг=6.9, C*=12-34", list:["D5F8FF:234","C7F6FF:227","B9F3FF:220","ABF1FF:213","9FEFFF:207","91EDFF:200","83EAFF:193","75E8FF:186"] },
+    "BLUE_LIGHT_2": { hue:200, params:"hue=200, L=232-185, MAX=255, S=100%, шаг=6.7, C*=13-35", list:["D1F0FF:232","C3EBFF:225","B7E7FF:219","A9E2FF:212","9BDEFF:205","8DD9FF:198","81D5FF:192","73D0FF:185"] },
+    "PURPLE": { hue:280, params:"hue=280, L=238-218, MAX=255, S=100%, шаг=2.9, C*=19-43", list:["F4DDFF:238","F2D7FF:235","F0D1FF:232","EECBFF:229","ECC7FF:227","EAC1FF:224","E8BBFF:221","E6B5FF:218"] },
+    "ROSE": { hue:320, params:"hue=320, L=242-217, MAX=255, S=100%, шаг=3.6, C*=13-38", list:["FFE5F6:242","FFDDF4:238","FFD7F2:235","FFCFEF:231","FFC9ED:228","FFC1EA:224","FFBBE8:221","FFB3E6:217"] },
+    "BORDEAUX": { hue:340, params:"hue=340, L=240-207, MAX=255, S=100%, шаг=4.7, C*=12-40", list:["FFE1EB:240","FFD7E4:235","FFCFDF:231","FFC5D8:226","FFBBD2:221","FFB1CB:216","FFA9C6:212","FF9FBF:207"] },
+    "OLIVE": { hue:70, params:"hue=70, L=224-175, MAX=255, S=80%, шаг=7.0, C*=25-64", list:["F1F9C7:224","EDF7BB:217","EAF6AE:210","E7F5A1:203","E3F395:196","E0F288:189","DDF07C:182","DAEF6F:175"] },
   },
   bg: {
-    "Red": { hue:0, params:"hue=0, L 18-37, MAX=255, S=75%, шаг=3.2, C* 12-30, 11-22%", list:["200404:18","250505:21","2A0606:24","310707:28","360808:31","3C0808:34","410909:37"] },
-    "Cocoa": { hue:20, params:"hue=20, L 14-34, MAX=255, S=100%, шаг=3.3, C* 9-30, 11-27%", list:["1C0900:14","220B00:17","2A0E00:21","301000:24","361200:27","3E1500:31","441700:34"] },
-    "Olive": { hue:62, params:"hue=62, L 10-24, MAX=255, S=100%, шаг=2.3, C* 9-28, 8-19%", list:["131400:10","171800:12","1D1E00:15","212200:17","252600:19","2B2C00:22","2E3000:24"] },
-    "Grass": { hue:90, params:"hue=90, L 12-26, MAX=255, S=100%, шаг=2.3, C* 13-33, 9-20%", list:["0C1800:12","0E1C00:14","112200:17","132600:19","152A00:21","183000:24","1A3400:26"] },
-    "Green": { hue:120, params:"hue=120, L 12-25, MAX=255, S=100%, шаг=2.2, C* 15-36, 9-20%", list:["001800:12","001C00:14","002000:16","002600:19","002A00:21","002E00:23","003200:25"] },
-    "Cyan": { hue:180, params:"hue=180, L 14-26, MAX=255, S=100%, шаг=2.0, C* 10-16, 11-20%", list:["001C1C:14","002020:16","002424:18","002828:20","002C2C:22","003030:24","003434:26"] },
-    "Seawave": { hue:195, params:"hue=195, L 18-33, MAX=255, S=100%, шаг=2.5, C* 11-17, 14-26%", list:["001B24:18","00202A:21","00232E:23","002734:26","002A38:28","002F3E:31","003242:33"] },
-    "Light_blue": { hue:205, params:"hue=205, L 24-41, MAX=255, S=100%, шаг=2.8, C* 16-25, 19-32%", list:["001C30:24","001F36:27","00233C:30","002540:32","002946:35","002C4C:38","003052:41"] },
-    "Azure": { hue:215, params:"hue=215, L 32-56, MAX=255, S=88%, шаг=4.0, C* 24-39, 22-39%", list:["041B3C:32","041F44:36","05224B:40","052653:44","06295A:48","062C62:52","073069:56"] },
-    "Blue": { hue:225, params:"hue=225, L 36-60, MAX=255, S=76%, шаг=4.0, C* 30-47, 21-36%", list:["09163F:36","0A1946:40","0B1B4D:44","0C1E54:48","0C205C:52","0D2363:56","0E256A:60"] },
-    "Lilac": { hue:260, params:"hue=260, L 33-54, MAX=255, S=57%, шаг=3.5, C* 28-43, 15-24%", list:["1B0E34:33","1E103A:37","20113F:40","241345:44","26144A:47","291650:51","2C1755:54"] },
-    "Purple": { hue:280, params:"hue=280, L 30-50, MAX=255, S=57%, шаг=3.3, C* 26-40, 13-22%", list:["240D2F:30","270E34:33","2C103A:37","30113F:40","331244:43","38144A:47","3C164E:50"] },
-    "Magenta": { hue:300, params:"hue=300, L 24-43, MAX=255, S=57%, шаг=3.2, C* 23-36, 11-19%", list:["260A26:24","2A0C2A:27","2F0D2F:30","350F35:34","3A103A:37","3F113F:40","441244:43"] },
-    "Rose": { hue:320, params:"hue=320, L 22-41, MAX=255, S=66%, шаг=3.2, C* 18-31, 11-21%", list:["25071B:22","2A081E:25","2E0A22:28","350B27:32","3A0C2B:35","3F0D2E:38","440E32:41"] },
-    "Bordeaux": { hue:340, params:"hue=340, L 20-39, MAX=255, S=75%, шаг=3.2, C* 15-29, 12-23%", list:["23050F:20","280611:23","2E0613:26","350816:30","3A0819:33","3F091B:36","440A1D:39"] },
-    "Gray": { hue:359, params:"hue=359, L 16-39, MAX=255, S=0%, шаг=3.8, C* 0-0, 0-0%", list:["101010:16","141414:20","181818:24","1B1B1B:27","1F1F1F:31","232323:35","272727:39"] },
-    "Brown": { hue:30, params:"hue=30, L 14-35, MAX=255, S=100%, шаг=3.5, C* 9-30, 11-27%", list:["1C0E00:14","241200:18","2A1500:21","321900:25","381C00:28","402000:32","462300:35"] },
-    "Bronze": { hue:40, params:"hue=40, L 13-32, MAX=255, S=100%, шаг=3.2, C* 9-28, 10-25%", list:["1A1100:13","201500:16","261900:19","2E1F00:23","342300:26","3A2700:29","402B00:32"] },
-    "Navy": { hue:235, params:"hue=235, L 38-62, MAX=255, S=65%, шаг=4.0, C* 34-51, 19-32%", list:["0D113F:38","0F1345:42","10154C:46","121752:50","131959:54","141B60:58","161C66:62"] },
-    "Herb": { hue:75, params:"hue=75, L 11-24, MAX=255, S=100%, шаг=2.2, C* 11-28, 9-19%", list:["101600:11","141A00:13","161E00:15","1B2400:18","1E2800:20","212C00:22","243000:24"] },
+    "Red": { hue:0, params:"hue=0, L=18-37, MAX=255, S=75%, шаг=3.2, C*=12-30", list:["200404:18","250505:21","2A0606:24","310707:28","360808:31","3C0808:34","410909:37"] },
+    "Cocoa": { hue:20, params:"hue=20, L=14-34, MAX=255, S=100%, шаг=3.3, C*=9-30", list:["1C0900:14","220B00:17","2A0E00:21","301000:24","361200:27","3E1500:31","441700:34"] },
+    "Brown": { hue:30, params:"hue=30, L=14-35, MAX=255, S=100%, шаг=3.5, C*=9-30", list:["1C0E00:14","241200:18","2A1500:21","321900:25","381C00:28","402000:32","462300:35"] },
+    "Bronze": { hue:40, params:"hue=40, L=13-32, MAX=255, S=100%, шаг=3.2, C*=9-28", list:["1A1100:13","201500:16","261900:19","2E1F00:23","342300:26","3A2700:29","402B00:32"] },
+    "Olive": { hue:62, params:"hue=62, L=10-24, MAX=255, S=100%, шаг=2.3, C*=9-28", list:["131400:10","171800:12","1D1E00:15","212200:17","252600:19","2B2C00:22","2E3000:24"] },
+    "Herb": { hue:75, params:"hue=75, L=11-24, MAX=255, S=100%, шаг=2.2, C*=11-28", list:["101600:11","141A00:13","161E00:15","1B2400:18","1E2800:20","212C00:22","243000:24"] },
+    "Grass": { hue:90, params:"hue=90, L=12-26, MAX=255, S=100%, шаг=2.3, C*=13-33", list:["0C1800:12","0E1C00:14","112200:17","132600:19","152A00:21","183000:24","1A3400:26"] },
+    "Green": { hue:120, params:"hue=120, L=12-25, MAX=255, S=100%, шаг=2.2, C*=15-36", list:["001800:12","001C00:14","002000:16","002600:19","002A00:21","002E00:23","003200:25"] },
+    "Cyan": { hue:180, params:"hue=180, L=14-26, MAX=255, S=100%, шаг=2.0, C*=10-16", list:["001C1C:14","002020:16","002424:18","002828:20","002C2C:22","003030:24","003434:26"] },
+    "Seawave": { hue:195, params:"hue=195, L=18-33, MAX=255, S=100%, шаг=2.5, C*=11-17", list:["001B24:18","00202A:21","00232E:23","002734:26","002A38:28","002F3E:31","003242:33"] },
+    "Light_blue": { hue:205, params:"hue=205, L=24-41, MAX=255, S=100%, шаг=2.8, C*=16-25", list:["001C30:24","001F36:27","00233C:30","002540:32","002946:35","002C4C:38","003052:41"] },
+    "Azure": { hue:215, params:"hue=215, L=32-56, MAX=255, S=88%, шаг=4.0, C*=24-39", list:["041B3C:32","041F44:36","05224B:40","052653:44","06295A:48","062C62:52","073069:56"] },
+    "Blue": { hue:225, params:"hue=225, L=36-60, MAX=255, S=76%, шаг=4.0, C*=30-47", list:["09163F:36","0A1946:40","0B1B4D:44","0C1E54:48","0C205C:52","0D2363:56","0E256A:60"] },
+    "Navy": { hue:235, params:"hue=235, L=38-62, MAX=255, S=65%, шаг=4.0, C*=34-51", list:["0D113F:38","0F1345:42","10154C:46","121752:50","131959:54","141B60:58","161C66:62"] },
+    "Lilac": { hue:260, params:"hue=260, L=33-54, MAX=255, S=57%, шаг=3.5, C*=28-43", list:["1B0E34:33","1E103A:37","20113F:40","241345:44","26144A:47","291650:51","2C1755:54"] },
+    "Purple": { hue:280, params:"hue=280, L=30-50, MAX=255, S=57%, шаг=3.3, C*=26-40", list:["240D2F:30","270E34:33","2C103A:37","30113F:40","331244:43","38144A:47","3C164E:50"] },
+    "Magenta": { hue:300, params:"hue=300, L=24-43, MAX=255, S=57%, шаг=3.2, C*=23-36", list:["260A26:24","2A0C2A:27","2F0D2F:30","350F35:34","3A103A:37","3F113F:40","441244:43"] },
+    "Rose": { hue:320, params:"hue=320, L=22-41, MAX=255, S=66%, шаг=3.2, C*=18-31", list:["25071B:22","2A081E:25","2E0A22:28","350B27:32","3A0C2B:35","3F0D2E:38","440E32:41"] },
+    "Bordeaux": { hue:340, params:"hue=340, L=20-39, MAX=255, S=75%, шаг=3.2, C*=15-29", list:["23050F:20","280611:23","2E0613:26","350816:30","3A0819:33","3F091B:36","440A1D:39"] },
+    "Gray": { hue:359, params:"hue=359, L=16-39, MAX=255, S=0%, шаг=3.8, C*=0-0", list:["101010:16","141414:20","181818:24","1B1B1B:27","1F1F1F:31","232323:35","272727:39"] },
   }
 };
-const ARCHIVE = [
-  {"id":"bg|Orange|bmvcvcaub","kind":"bg","name":"Orange","params":"hue=30, L 14-35, MAX=255, S=100%, шаг=3.5, C* 9-30, 11-27%","date":"17.10.2026"},
-  {"id":"bg|Brown|bmvcvcaub","kind":"bg","name":"Brown","params":"hue=40, L 13-32, MAX=255, S=100%, шаг=3.2, C* 9-28, 10-25%","date":"17.10.2026"},
-  {"id":"text|OLIVE|bmvdzruc6","kind":"text","name":"OLIVE","params":"hue=70, L 212-172, MAX=255, S=60%, шаг=5.7, C* 27-51, 20-39%","date":"18.10.2026"},
-  {"id":"text|SALAT|bmvdzruc6","kind":"text","name":"SALAT","params":"hue=90, L 220-188, MAX=255, S=80%, шаг=4.6, C* 30-58, 22-42%","date":"18.10.2026"},
-  {"id":"text|LIGHT_BLUE|bmvhbnh2w","kind":"text","name":"LIGHT_BLUE","params":"hue=200, L 234-187, MAX=255, S=100%, шаг=6.7, C* 12-34, 16-53%","date":"21.10.2026"},
-  {"id":"text|BLUE_LIGHT_2|bmvmufrfc","kind":"text","name":"BLUE_LIGHT_2","params":"hue=200, L 234-187, MAX=255, S=100%, шаг=6.7, C* 12-34, 16-53%","date":"24.10.2026"},
-  {"id":"text|PEACH|bmvpjtt6c","kind":"text","name":"PEACH","params":"hue=20, L 234-188, MAX=255, S=100%, шаг=6.6, C* 13-46, 16-53%","date":"26.10.2026"},
-  {"id":"text|ORANGE|bmvpjtt6c","kind":"text","name":"ORANGE","params":"hue=30, L 231-183, MAX=255, S=100%, шаг=6.9, C* 15-50, 19-56%","date":"26.10.2026"},
-  {"id":"text|BEIGE|bmvpjtt6c","kind":"text","name":"BEIGE","params":"hue=35, L 229-183, MAX=255, S=100%, шаг=6.6, C* 18-51, 20-56%","date":"26.10.2026"},
-  {"id":"text|BEIGE_LIGHT|bmvpjtt6c","kind":"text","name":"BEIGE_LIGHT","params":"hue=41, L 228-182, MAX=255, S=50%, шаг=6.6, C* 10-28, 11-29%","date":"26.10.2026"},
-  {"id":"text|YELLOW|bmvpjtt6c","kind":"text","name":"YELLOW","params":"hue=40, L 228-186, MAX=255, S=100%, шаг=6.0, C* 20-52, 21-54%","date":"26.10.2026"},
-  {"id":"text|LEMON|bmvpjtt6c","kind":"text","name":"LEMON","params":"hue=55, L 224-172, MAX=255, S=85%, шаг=7.4, C* 25-64, 21-55%","date":"26.10.2026"},
-  {"id":"text|YELLOW|bmvtnc4dh","kind":"text","name":"YELLOW","params":"hue=40, L 226-180, MAX=255, S=100%, шаг=6.6, C* 21-56, 23-59%","date":"29.10.2026"},
-  {"id":"text|LEMON|bmvtnc4dh","kind":"text","name":"LEMON","params":"hue=55, L 228-186, MAX=255, S=100%, шаг=6.0, C* 25-62, 21-54%","date":"29.10.2026"},
-  {"id":"bg|Blue|bmvv575ny","kind":"bg","name":"Blue","params":"hue=235, L 23-51, MAX=255, S=51%, шаг=4.7, C* 15-34, 9-20%","date":"30.10.2026"},
-  {"id":"bg|Cyan|bmvv575ny","kind":"bg","name":"Cyan","params":"hue=180, L 12-25, MAX=255, S=100%, шаг=2.2, C* 8-16, 9-20%","date":"30.10.2026"},
-  {"id":"bg|Seawave|bmvv575ny","kind":"bg","name":"Seawave","params":"hue=195, L 13-33, MAX=255, S=100%, шаг=3.3, C* 8-17, 10-26%","date":"30.10.2026"},
-  {"id":"bg|Light_blue|bmvv575ny","kind":"bg","name":"Light_blue","params":"hue=205, L 14-37, MAX=255, S=100%, шаг=3.8, C* 9-23, 11-29%","date":"30.10.2026"},
-  {"id":"bg|Azure|bmvv575ny","kind":"bg","name":"Azure","params":"hue=215, L 20-46, MAX=255, S=85%, шаг=4.3, C* 15-32, 13-31%","date":"30.10.2026"},
-  {"id":"bg|Lilac|bmvv575ny","kind":"bg","name":"Lilac","params":"hue=260, L 23-46, MAX=255, S=51%, шаг=3.8, C* 16-34, 9-18%","date":"30.10.2026"},
-  {"id":"bg|Purple|bmvv575ny","kind":"bg","name":"Purple","params":"hue=280, L 22-43, MAX=255, S=51%, шаг=3.5, C* 16-32, 9-17%","date":"30.10.2026"},
-  {"id":"bg|Magenta|bmvv575ny","kind":"bg","name":"Magenta","params":"hue=300, L 17-39, MAX=255, S=51%, шаг=3.7, C* 12-31, 7-16%","date":"30.10.2026"},
-  {"id":"bg|Red|bmw6mljv2","kind":"bg","name":"Red","params":"hue=0, L 18-37, MAX=255, S=75%, шаг=3.2, C* 12-30, 11-22%","date":"07.11.2026"},
-  {"id":"bg|Cocoa|bmw6mljv2","kind":"bg","name":"Cocoa","params":"hue=20, L 14-34, MAX=255, S=100%, шаг=3.3, C* 9-30, 11-27%","date":"07.11.2026"},
-  {"id":"bg|Brown|bmw6mljv2","kind":"bg","name":"Brown","params":"hue=30, L 14-35, MAX=255, S=100%, шаг=3.5, C* 9-30, 11-27%","date":"07.11.2026"},
-  {"id":"bg|Bronze|bmw6mljv2","kind":"bg","name":"Bronze","params":"hue=40, L 13-32, MAX=255, S=100%, шаг=3.2, C* 9-28, 10-25%","date":"07.11.2026"},
-  {"id":"bg|Olive|bmw6mljv2","kind":"bg","name":"Olive","params":"hue=62, L 9-24, MAX=255, S=100%, шаг=2.5, C* 8-28, 7-19%","date":"07.11.2026"},
-  {"id":"bg|Grass|bmw6mljv2","kind":"bg","name":"Grass","params":"hue=90, L 14-31, MAX=255, S=61%, шаг=2.8, C* 10-26, 7-15%","date":"07.11.2026"},
-  {"id":"bg|Green|bmw6mljv2","kind":"bg","name":"Green","params":"hue=120, L 8-20, MAX=255, S=100%, шаг=2.0, C* 8-30, 6-16%","date":"07.11.2026"},
-  {"id":"bg|Cyan|bmw6mljv2","kind":"bg","name":"Cyan","params":"hue=180, L 14-26, MAX=255, S=100%, шаг=2.0, C* 10-16, 11-20%","date":"07.11.2026"},
-  {"id":"bg|Seawave|bmw6mljv2","kind":"bg","name":"Seawave","params":"hue=195, L 16-33, MAX=255, S=100%, шаг=2.8, C* 10-17, 13-26%","date":"07.11.2026"},
-  {"id":"bg|Light_blue|bmw6mljv2","kind":"bg","name":"Light_blue","params":"hue=205, L 22-41, MAX=255, S=100%, шаг=3.2, C* 15-25, 17-32%","date":"07.11.2026"},
-  {"id":"bg|Azure|bmw6mljv2","kind":"bg","name":"Azure","params":"hue=215, L 26-53, MAX=255, S=85%, шаг=4.5, C* 20-36, 17-35%","date":"07.11.2026"},
-  {"id":"bg|Blue|bmw6mljv2","kind":"bg","name":"Blue","params":"hue=225, L 30-56, MAX=255, S=72%, шаг=4.3, C* 24-42, 17-32%","date":"07.11.2026"},
-  {"id":"bg|Navy|bmw6mljv2","kind":"bg","name":"Navy","params":"hue=235, L 32-58, MAX=255, S=59%, шаг=4.3, C* 26-44, 15-27%","date":"07.11.2026"},
-  {"id":"bg|Lilac|bmw6mljv2","kind":"bg","name":"Lilac","params":"hue=260, L 27-51, MAX=255, S=51%, шаг=4.0, C* 20-37, 11-20%","date":"07.11.2026"},
-  {"id":"bg|Purple|bmw6mljv2","kind":"bg","name":"Purple","params":"hue=280, L 25-49, MAX=255, S=51%, шаг=4.0, C* 20-36, 10-20%","date":"07.11.2026"},
-  {"id":"bg|Magenta|bmw6mljv2","kind":"bg","name":"Magenta","params":"hue=300, L 22-43, MAX=255, S=51%, шаг=3.5, C* 19-33, 9-17%","date":"07.11.2026"},
-  {"id":"bg|Rose|bmw6mljv2","kind":"bg","name":"Rose","params":"hue=320, L 20-38, MAX=255, S=67%, шаг=3.0, C* 16-30, 11-20%","date":"07.11.2026"},
-  {"id":"bg|Bordeaux|bmw6mljv2","kind":"bg","name":"Bordeaux","params":"hue=340, L 17-37, MAX=255, S=75%, шаг=3.3, C* 11-28, 10-22%","date":"07.11.2026"},
-  {"id":"bg|Gray|bmw6mljv2","kind":"bg","name":"Gray","params":"hue=359, L 16-39, MAX=255, S=0%, шаг=3.8, C* 0-0, 0-0%","date":"07.11.2026"},
-  {"id":"text|YELLOW|bmwnjeloq","kind":"text","name":"YELLOW","params":"hue=55, L 228-186, MAX=255, S=100%, шаг=6.0, C* 25-62, 21-54%","date":"19.11.2026"},
-  {"id":"text|LEMON|bmwnjeloq","kind":"text","name":"LEMON","params":"hue=60, L 228-189, MAX=255, S=100%, шаг=5.6, C* 27-64, 21-52%","date":"19.11.2026"},
-  {"id":"text|OLIVE|bmwnjeloq","kind":"text","name":"OLIVE","params":"hue=70, L 224-175, MAX=255, S=80%, шаг=7.0, C* 25-64, 19-50%","date":"19.11.2026"},
-  {"id":"text|AZURE|bmwnjeloq","kind":"text","name":"AZURE","params":"hue=220, L 232-198, MAX=255, S=100%, шаг=4.9, C* 17-42, 18-45%","date":"19.11.2026"},
-  {"id":"text|BLUE|bmwnjeloq","kind":"text","name":"BLUE","params":"hue=240, L 236-213, MAX=255, S=100%, шаг=3.3, C* 20-46, 15-33%","date":"19.11.2026"},
-  {"id":"text|LEMON_6|bmx0rp723","kind":"text","name":"LEMON_6","params":"hue=60, L 228-106, MAX=255, S=100%, шаг=—, C* 27-84, 21-83%","date":"28.11.2026"},
-];
-const BUILD = {"id":"bmx0sfu6q","date":"28.11.2026"};
+const BUILD = {"id":"bmx0ur21k","date":"28.11.2026"};
 const FILE_DATA = JSON.parse(JSON.stringify(DATA));
 
 const PLACEHOLDER_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -835,7 +786,6 @@ function loadState(){
       added: parsed.added || null,
       renames: parsed.renames || null,
       v: parsed.v || 0,
-      archivePending: Array.isArray(parsed.archivePending) ? parsed.archivePending : [],
       createdBuild: parsed.createdBuild || null
     };
   } catch(e){
@@ -856,7 +806,6 @@ function saveState(){
       added: state.added,
       renames: state.renames,
       v: state.v || 0,
-      archivePending: state.archivePending || [],
       createdBuild: state.createdBuild || null
     }));
   } catch(e){ /* quota exceeded etc */ }
@@ -893,16 +842,12 @@ function reconcileOverlay(){
   if (!state.removed) state.removed = {};
   if (!state.added) state.added = { text: {}, bg: {} };
   if (!state.renames) state.renames = { text: {}, bg: {} };
-  if (!Array.isArray(state.archivePending)) state.archivePending = [];
   let migrated = false;
   if (!state.v || state.v < 5){
     ["text","bg"].forEach(k => { state.removed[k] = { families: [], sigs: {} }; });
     state.v = 5;
     migrated = true;
   }
-  const haveArch = {};
-  ARCHIVE.forEach(e => { haveArch[e.id] = true; });
-  state.archivePending = state.archivePending.filter(e => !haveArch[e.id]);
   ["text","bg"].forEach(k => {
     const a = state.added[k] || (state.added[k] = {});
     const r = state.removed[k] || (state.removed[k] = {});
@@ -947,14 +892,6 @@ function computeDiff(){
   return res;
 }
 let CUR_DIFF = { status: {}, changes: 0, deletions: 0 };
-function archiveFileVersion(k, name){
-  const f = FILE_DATA[k][name];
-  if (!f || !f.params) return;
-  if (!famEqual(f, DATA[k][name])) return;
-  const id = k + "|" + name + "|" + BUILD.id;
-  if (state.archivePending.some(e => e.id === id) || ARCHIVE.some(e => e.id === id)) return;
-  state.archivePending.push({ id: id, kind: k, name: name, params: f.params, date: BUILD.date });
-}
 function applyRemovals(){
   if (!state.removed) state.removed = {};
   ["text","bg"].forEach(k => {
@@ -1849,7 +1786,6 @@ async function deleteFamily(kind, name){
         fr[K.fam] = null;
       }
     });
-    archiveFileVersion(K.data, name);
     const rmSig = famSig(FILE_DATA[K.data][name] || DATA[K.data][name]);
     delete DATA[K.data][name];
     if (state.added && state.added[K.data]) delete state.added[K.data][name];
@@ -1973,7 +1909,6 @@ function buildReference(){
   if (CUR_DIFF.changes) cnt.push("Изм. " + CUR_DIFF.changes);
   if (CUR_DIFF.deletions) cnt.push("Удал. " + CUR_DIFF.deletions);
   btnRow.appendChild(mkTop("bakeFamsBtn", "Создать HTML" + (cnt.length ? '<span style="display:block;font-size:10px;font-weight:400;line-height:1.3;">' + cnt.join(" · ") + "</span>" : ""), createHtmlFile));
-  btnRow.appendChild(mkTop("archiveBtn", "Архив", openArchive));
   btnRow.appendChild(mkTop("reconBtn", "СВЕРКА", sendRecon));
 
   const selFgBtn = makeKindSelBtn("fg");
@@ -2198,7 +2133,6 @@ async function importFamilies(text){
       else if (ans === "new") finalName = uniqueFamilyName(p.kind, name);
       else continue;
     }
-    archiveFileVersion(p.kind === "bg" ? "bg" : "text", finalName);
     const fam = { hue: Number.isFinite(f.hue) ? f.hue : null, list };
     if (typeof f.params === "string" && f.params.trim()) fam.params = f.params.trim();
     putFamily(p.kind, finalName, fam);
@@ -2242,8 +2176,6 @@ async function renameFamily(kind, oldName){
   }
   const fam = DATA[K.data][oldName];
   if (!fam) return;
-  archiveFileVersion(K.data, oldName);
-  if (ex && !isSelf) archiveFileVersion(K.data, finalName);
   if (!state.renames) state.renames = { text: {}, bg: {} };
   const rn = state.renames[K.data] || (state.renames[K.data] = {});
   const src = rn[oldName] || (FILE_DATA[K.data][oldName] ? oldName : null);
@@ -2302,7 +2234,7 @@ function syncFamChecks(){
   updateSelectAllBtn();
 }
 
-/* ---------- change banners, HTML creation, archive ---------- */
+/* ---------- change banners, HTML creation ---------- */
 function alignBanners(){
   const box = document.getElementById("changeBanners");
   const stage = document.getElementById("stage");
@@ -2341,9 +2273,6 @@ function serializeData(){
   const group = obj => Object.keys(obj).map(n => "    " + jsonSafe(n) + ": " + fam(obj[n]) + ",\n").join("");
   return "const DATA = {\n  text: {\n" + group(DATA.text) + "  },\n  bg: {\n" + group(DATA.bg) + "  }\n};\n";
 }
-function serializeArchive(arr){
-  return "const ARCHIVE = [\n" + arr.map(e => "  " + jsonSafe(e) + ",\n").join("") + "];\n";
-}
 async function createHtmlFile(){
   const d = computeDiff();
   if (!d.changes && !d.deletions){
@@ -2361,9 +2290,8 @@ async function createHtmlFile(){
     const pad = n => String(n).padStart(2, "0");
     const date = pad(now.getDate()) + "." + pad(now.getMonth() + 1) + "." + now.getFullYear();
     const id = "b" + Date.now().toString(36);
-    const arch = ARCHIVE.concat(state.archivePending);
-    src = src.replace(/const ARCHIVE = \[[\s\S]*?\n\];\n/, "").replace(/const BUILD = \{[^\n]*\};\n/, "").replace(/const FILE_DATA = [^\n]*\n/, "");
-    src = src.replace(dataRe, () => serializeData() + serializeArchive(arch) + "const BUILD = " + jsonSafe({ id: id, date: date }) + ";\nconst FILE_DATA = JSON.parse(JSON.stringify(DATA));\n");
+    src = src.replace(/const BUILD = \{[^\n]*\};\n/, "").replace(/const FILE_DATA = [^\n]*\n/, "");
+    src = src.replace(dataRe, () => serializeData() + "const BUILD = " + jsonSafe({ id: id, date: date }) + ";\nconst FILE_DATA = JSON.parse(JSON.stringify(DATA));\n");
     let nm = decodeURIComponent(url.split("/").pop() || "");
     if (!/\.html?$/i.test(nm)) nm = "index.html";
     const mm = nm.match(/^(.*?)(_mode(?: (\d+))?)?(\.html?)$/i);
@@ -2380,46 +2308,6 @@ async function createHtmlFile(){
     showToast("Не удалось создать файл.");
   }
 }
-function openArchive(){
-  const items = state.archivePending.slice().reverse().concat(ARCHIVE.slice().reverse());
-  const ov = document.createElement("div");
-  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;";
-  const box = document.createElement("div");
-  box.style.cssText = "background:#161616;border:1px solid #2e2e2e;border-radius:12px;padding:16px;max-width:760px;width:100%;max-height:80vh;display:flex;flex-direction:column;color:#ececec;";
-  const head = document.createElement("div");
-  head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:16px;font-weight:600;";
-  head.textContent = "Архив";
-  const close = () => ov.remove();
-  head.appendChild(bannerBtn("Закрыть", false, close));
-  box.appendChild(head);
-  const list = document.createElement("div");
-  list.style.cssText = "overflow:auto;";
-  if (!items.length){
-    const e = document.createElement("div");
-    e.style.cssText = "font-size:13px;color:#ccc;";
-    e.textContent = "Архив пуст";
-    list.appendChild(e);
-  }
-  items.forEach(it => {
-    const row = document.createElement("div");
-    row.style.cssText = "padding:8px 0;border-top:1px solid #2e2e2e;font-size:12px;font-family:ui-monospace,Menlo,monospace;color:#ccc;word-break:break-word;";
-    const nm = document.createElement("span");
-    nm.style.cssText = "font-weight:600;color:#ececec;";
-    nm.textContent = it.name;
-    row.appendChild(nm);
-    row.appendChild(document.createTextNode(" — " + (it.params || "без строки параметров")));
-    const meta = document.createElement("div");
-    meta.style.cssText = "font-size:11px;color:#8a8a8a;margin-top:2px;";
-    meta.textContent = (it.kind === "bg" ? "Плашка" : "Текст") + " · файл от " + (it.date || "—");
-    row.appendChild(meta);
-    list.appendChild(row);
-  });
-  box.appendChild(list);
-  ov.appendChild(box);
-  ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
-  document.body.appendChild(ov);
-}
-
 let toastTimer = null;
 function showToast(msg){
   const el = document.getElementById("toast");
