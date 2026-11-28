@@ -700,6 +700,7 @@ const DATA = {
     "BLUE_LIGHT_2": { hue:200, params:"hue=200, L 232-185, MAX=255, S=100%, шаг=6.7, C* 13-35, 18-55%", list:["D1F0FF:232","C3EBFF:225","B7E7FF:219","A9E2FF:212","9BDEFF:205","8DD9FF:198","81D5FF:192","73D0FF:185"] },
     "YELLOW_WARM": { hue:40, params:"hue=40, L 226-180, MAX=255, S=100%, шаг=6.6, C* 21-56, 23-59%", list:["FFECC5:226","FFE7B7:219","FFE3AB:213","FFDE9D:206","FFDA91:200","FFD683:193","FFD277:187","FFCD69:180"] },
     "BORDEAUX": { hue:340, params:"hue=340, L 240-207, MAX=255, S=100%, шаг=4.7, C* 12-40, 12-38%", list:["FFE1EB:240","FFD7E4:235","FFCFDF:231","FFC5D8:226","FFBBD2:221","FFB1CB:216","FFA9C6:212","FF9FBF:207"] },
+    "LEMON_6": { hue:60, params:"hue=60, L 228-106, MAX=255, S=100%, шаг=—, C* 27-84, 21-83%", list:["FFFFC9:228","FFFF99:204","FFFF39:156","FCFC00:126","F4F400:122","ECEC00:118","E0E000:112","D4D400:106"] },
   },
   bg: {
     "Red": { hue:0, params:"hue=0, L 18-37, MAX=255, S=75%, шаг=3.2, C* 12-30, 11-22%", list:["200404:18","250505:21","2A0606:24","310707:28","360808:31","3C0808:34","410909:37"] },
@@ -772,7 +773,7 @@ const ARCHIVE = [
   {"id":"text|AZURE|bmwnjeloq","kind":"text","name":"AZURE","params":"hue=220, L 232-198, MAX=255, S=100%, шаг=4.9, C* 17-42, 18-45%","date":"19.11.2026"},
   {"id":"text|BLUE|bmwnjeloq","kind":"text","name":"BLUE","params":"hue=240, L 236-213, MAX=255, S=100%, шаг=3.3, C* 20-46, 15-33%","date":"19.11.2026"},
 ];
-const BUILD = {"id":"bmwtn5n64","date":"23.11.2026"};
+const BUILD = {"id":"bmx0rp723","date":"28.11.2026"};
 const FILE_DATA = JSON.parse(JSON.stringify(DATA));
 
 const PLACEHOLDER_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -1838,34 +1839,10 @@ function frameHex(fr, K){
   const list = DATA[K.data][fr[K.fam]].list;
   return hexOf(list[clampIndex(fr[K.idx], list.length)]);
 }
-function confirmBanner(text, onYes){
-  const ov = document.createElement("div");
-  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;";
-  const box = document.createElement("div");
-  box.style.cssText = "background:#161616;border:1px solid #2e2e2e;border-radius:12px;padding:20px;max-width:360px;width:100%;color:#ececec;font-size:16px;";
-  const msg = document.createElement("div");
-  msg.textContent = text;
-  msg.style.marginBottom = "18px";
-  const row = document.createElement("div");
-  row.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
-  const no = document.createElement("button");
-  no.className = "btn"; no.type = "button"; no.textContent = "Отмена";
-  const yes = document.createElement("button");
-  yes.className = "btn"; yes.type = "button"; yes.textContent = "Удалить";
-  yes.style.borderColor = "#a33"; yes.style.color = "#ff8a8a";
-  const close = () => ov.remove();
-  no.onclick = close;
-  ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
-  yes.onclick = () => { close(); onYes(); };
-  row.appendChild(no); row.appendChild(yes);
-  box.appendChild(msg); box.appendChild(row);
-  ov.appendChild(box);
-  document.body.appendChild(ov);
-}
-function deleteFamily(kind, name){
+async function deleteFamily(kind, name){
   const K = kindKeys(kind);
   if (!DATA[K.data][name]) return;
-  confirmBanner("Удалить семейство «" + name + "» целиком?", () => {
+  if (await confirmBanner("Удалить семейство «" + name + "» целиком?")) {
     allFrames().forEach(fr => {
       if (fr[K.fam] === name) {
         if (!fr[K.custom]) fr[K.custom] = frameHex(fr, K);
@@ -1883,7 +1860,7 @@ function deleteFamily(kind, name){
     saveState();
     syncBgUI(); syncFgUI(); updateStage();
     buildReference();
-  });
+  }
 }
 
 document.getElementById("bgCustomColor").addEventListener("input", (e) => setBgCustom(e.target.value));
