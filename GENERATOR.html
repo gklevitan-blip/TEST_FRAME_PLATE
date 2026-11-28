@@ -1013,7 +1013,7 @@ function summaryLine(hue, maxVal, rows, sat, step, edited, period){
   const stepVal = step===undefined ? (rows.length>1 ? (rows[0].L-rows[1].L) : 0) : step;
   const stepTxt = stepVal === null ? '—' : stepVal.toFixed(1);
   const wrap = (txt, on) => on ? `<span class="edited-param">${txt}</span>` : txt;
-  const cPart = `C* ${wrap(Math.round(first.C), edited.startC)}-${wrap(Math.round(last.C), edited.endC)}`;
+  const cPart = `C*=${wrap(Math.round(first.C), edited.startC)}-${wrap(Math.round(last.C), edited.endC)}`;
   const ovTxt = sOverrideText(rows);
   let satTxt;
   if(period){
@@ -1025,7 +1025,7 @@ function summaryLine(hue, maxVal, rows, sat, step, edited, period){
   } else {
     satTxt = satPct + '%' + (ovTxt ? `(${ovTxt})` : '');
   }
-  return `hue=${hue}, L ${first.L}-${last.L}, MAX=${maxVal}, S=${satTxt}, шаг=${stepTxt}, ${cPart}`;
+  return `hue=${hue}, L=${first.L}-${last.L}, MAX=${maxVal}, S=${satTxt}, шаг=${stepTxt}, ${cPart}`;
 }
 
 function rowsToText(rows){
