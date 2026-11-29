@@ -287,7 +287,7 @@
         <span id="sTools" style="display:contents;">
         <span style="display:flex; align-items:center; gap:8px; margin-right:16px;">
         <button type="button" id="sBtn" class="s-btn" onclick="onSBtn()">S</button>
-        <input type="number" id="sVal" class="hidden" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
+        <input type="number" id="sVal" class="hidden" oninput="onSValInput()" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
         </span>
         <button type="button" id="undoSBtn" style="padding:7px 10px;" onclick="undoS()" disabled>Отменить</button>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
@@ -876,6 +876,8 @@ function undoS(){
   if(!lastRows || !sUndo.length) return;
   lastRows = sUndo.pop();
   selChecked.clear();
+  selUndoDone = false;
+  document.getElementById('sVal').value = '';
   rerenderTable();
 }
 function updateSelUI(){
@@ -930,14 +932,28 @@ function selectStart(){
   if(!lastRows || selMode) return;
   selMode = true; selChecked.clear(); updateSelUI(); rerenderTable();
 }
+let selUndoDone = false;
 function toggleSel(i, el){
   if(!selMode || !lastRows) return;
-  const t = document.getElementById('sVal').value.trim();
-  if(!/^\d{2}$/.test(t) || +t < 10){ showToast('S — двузначное число (10–99).'); return; }
+  const was = selChecked.has(i);
+  selChecked.clear();
+  if(!was) selChecked.add(i);
+  selUndoDone = false;
+  const inp = document.getElementById('sVal');
+  inp.value = '';
+  rerenderTable();
+  if(!was) inp.focus();
+}
+function onSValInput(){
+  const inp = document.getElementById('sVal');
+  const t = inp.value.trim();
+  if(!/^\d{2}$/.test(t) || +t < 10) return;
+  if(!selChecked.size){ showToast('Сначала отметьте позицию галкой.'); inp.value = ''; return; }
+  const i = [...selChecked][0];
   const sv = +t, gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   const cur = lastRows[i].sOv !== undefined ? lastRows[i].sOv : gen;
   if(cur === sv) return;
-  sUndo.push(lastRows.slice());
+  if(!selUndoDone){ sUndo.push(lastRows.slice()); selUndoDone = true; }
   lastRows = lastRows.map((r, k) => {
     if(k !== i) return r;
     if(sv === gen) return rowWithSat(lastHue, r.L, lastSat, lastMaxVal);
@@ -945,7 +961,6 @@ function toggleSel(i, el){
     nr.sOv = sv;
     return nr;
   });
-  selChecked.add(i);
   rerenderTable();
 }
 const REBUILD_ENABLED = false; // функция «Перестроить» заблокирована (код сохранён)
@@ -1848,8 +1863,9 @@ function detailTable(rows, ovr){
     fs = findRefPlateSet();
     if(fs) fIdx = Math.min(ovr || plateDefault(), fs.rows.length);
   }
+  const anyS = rows.some(r => r.sOv !== undefined);
   const lines = rows.map(r => {
-    let t = `${r.hex}  L=${String(r.L).padEnd(3)}  C° ${r.C.toFixed(1)}`;
+    let t = `${r.hex}  L=${String(r.L).padEnd(3)}` + (anyS ? `  ${(r.sOv !== undefined ? 'S=' + r.sOv : '').padEnd(4)}` : '') + `  C° ${r.C.toFixed(1)}`;
     if(fs) t += `  CR ${contrastHex(r.hex, fs.rows[fIdx-1].hex).toFixed(1)}`;
     return t;
   }).join('\n');
