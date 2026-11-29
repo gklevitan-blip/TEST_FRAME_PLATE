@@ -181,7 +181,10 @@
         <button type="button" id="modePlates" onclick="setMode('plates')">Plates</button>
       </div>
       <div class="row">
-        <div><label>Hue (°)</label><input type="number" id="genHue" min="0" max="360"></div>
+        <div>
+          <div class="split-lab"><label>Hue (°)</label><label>Имя</label></div>
+          <div class="split"><input type="number" id="genHue" min="0" max="360"><input type="text" id="genHueName" class="maxv" readonly tabindex="-1"></div>
+        </div>
         <div><label>Старт L=</label><input type="number" id="genStart" oninput="onStartLInput(this)" onchange="onStartLBlur(this)"></div>
       </div>
       <div class="row">
@@ -212,6 +215,7 @@
       </div>
       <div class="btn-row" id="cancelRow">
         <button type="button" id="cancelBuildBtn" onclick="cancelBuild()">Отменить</button>
+        <button type="button" id="clearFieldsBtn" onclick="clearFirstScreen()" style="margin-left:auto; color:#e5484d; border-color:#e5484d; width:38px; padding:9px 0; font-size:15px; line-height:1;">✕</button>
       </div>
       <div class="btn-row hidden" id="returnRow">
         <button id="retResetBtn" onclick="resetReturn()" style="color:#e5484d; border-color:#e5484d; width:38px; padding:9px 0; font-size:15px; line-height:1;">✕</button>
@@ -289,6 +293,7 @@
         <button type="button" id="sBtn" class="s-btn" onclick="onSBtn()">S</button>
         <input type="number" id="sVal" class="hidden" oninput="onSValInput()" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
         </span>
+        <button type="button" id="saBtn" style="padding:7px 10px; background:var(--ok-green); border-color:var(--ok-green); color:#fff;" onclick="openSA()" disabled>SA</button>
         <button type="button" id="undoSBtn" style="padding:7px 10px;" onclick="undoS()" disabled>Отменить</button>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
         </span>
@@ -406,6 +411,23 @@
     <div class="btn-row" style="justify-content:space-between;">
       <button onclick="closeResetS()">Отмена</button>
       <button style="background:#e5484d; border-color:#e5484d; color:#fff;" onclick="confirmResetS()">Сбросить</button>
+    </div>
+  </div>
+</div>
+
+<div id="saModal" class="modal-overlay hidden">
+  <div class="modal-box" style="max-width:340px;">
+    <div class="row">
+      <div><label>Шаг контраста</label><input type="text" id="saStep" inputmode="decimal" oninput="document.getElementById('saLast').value=''" onkeydown="if(event.key==='Enter') runSA()"></div>
+      <div><label>Контраст последней</label><input type="text" id="saLast" inputmode="decimal" oninput="document.getElementById('saStep').value=''" onkeydown="if(event.key==='Enter') runSA()"></div>
+    </div>
+    <div id="saMsg" class="hint hidden" style="margin-top:12px; font-size:13px; color:var(--ink);"></div>
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" onclick="closeSA()">Отмена</button>
+      <button type="button" id="saMinusBtn" class="hidden" onclick="saChoose(-0.1)">−0,1</button>
+      <button type="button" id="saPlusBtn" class="hidden" onclick="saChoose(0.1)">+0,1</button>
+      <button type="button" id="saNearBtn" class="hidden" onclick="applySANearest()">Применить</button>
+      <button type="button" id="saRunBtn" class="primary" onclick="runSA()">Применить</button>
     </div>
   </div>
 </div>
@@ -858,7 +880,15 @@ let selMode = false;
 let rebuilt = false;
 const selChecked = new Set();
 let sUndo = [];
+function saRefAvailable(){
+  return mode === 'plates' ? !!findRefFontSet() : !!findRefPlateSet();
+}
+function updateSAUI(){
+  const b = document.getElementById('saBtn');
+  if(b) b.disabled = !lastRows || lastRows.length < 2 || !saRefAvailable() || (!!returned && !returned.open);
+}
 function updateSUndoUI(){
+  updateSAUI();
   if(returned && !returned.open) return;
   const u = document.getElementById('undoSBtn'), r = document.getElementById('resetSBtn'), p = document.getElementById('toPreviewBtn');
   const anyOv = !!lastRows && lastRows.some(x => x.sOv !== undefined);
@@ -963,6 +993,133 @@ function onSValInput(){
   });
   rerenderTable();
 }
+/* ---------- SA: подбор S под заданный шаг снижения контраста ---------- */
+let saPending = null;
+function openSA(){
+  if(!lastRows || lastRows.length < 2 || !saRefAvailable()) return;
+  saPending = null;
+  document.getElementById('saStep').value = '';
+  document.getElementById('saLast').value = '';
+  saCtx = null;
+  saMessage('');
+  saButtons('normal');
+  document.getElementById('saModal').classList.remove('hidden');
+  document.getElementById('saStep').focus();
+}
+function closeSA(){
+  saPending = null; saCtx = null;
+  document.getElementById('saModal').classList.add('hidden');
+}
+function saNum(id){
+  const t = document.getElementById(id).value.trim().replace(',', '.');
+  if(t === '') return null;
+  const v = Number(t);
+  return isNaN(v) ? NaN : v;
+}
+let saCtx = null;
+function saButtons(state){
+  const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
+  show('saRunBtn', state === 'normal');
+  show('saMinusBtn', state === 'ask');
+  show('saPlusBtn', state === 'ask');
+  show('saNearBtn', state === 'confirm');
+}
+function saMessage(text){
+  const box = document.getElementById('saMsg');
+  box.textContent = text || '';
+  box.classList.toggle('hidden', !text);
+}
+const saR1 = v => Math.round(v * 10) / 10;
+// Идём от позиции к позиции: каждый переход старается снизить контраст на желаемый шаг.
+// corr === null: если переход не проходит, возвращаем {ask:true}; иначе на проблемных переходах шаг = желаемый + corr.
+function saSimulate(ctx, corr){
+  const rows = ctx.rows, n = rows.length, tol = 0.05 + 1e-9;
+  let prev = ctx.c0, stuck = false;
+  const picks = [];
+  const tryStep = st => {
+    const target = prev - st;
+    let best = null, bestD = Infinity;
+    ctx.sList.forEach(sv => {
+      const r = rowWithSat(lastHue, rows[picks.length + 1].L, sv / 100, lastMaxVal);
+      const c = contrastRef(r.hex);
+      const d = Math.abs(c - target);
+      if(d < bestD - 1e-9 || (Math.abs(d - bestD) <= 1e-9 && best && Math.abs(sv - ctx.gen) < Math.abs(best.sv - ctx.gen))){
+        bestD = d; best = {sv, c, d};
+      }
+    });
+    return best;
+  };
+  for(let i = 1; i < n; i++){
+    const st = ctx.last !== null ? (prev - ctx.last) / (n - i) : ctx.step;
+    let r = tryStep(st);
+    if(r.d > tol){
+      if(corr === null) return {ask: true};
+      const r2 = tryStep(st + corr);
+      if(r2.d <= tol) r = r2;
+      else { stuck = true; if(r2.d < r.d) r = r2; }
+    }
+    picks.push(r.sv);
+    prev = saR1(r.c);
+  }
+  return {picks, lastC: prev, stuck};
+}
+function runSA(){
+  if(!lastRows || lastRows.length < 2) return;
+  const rows = lastRows;
+  const step = saNum('saStep');
+  const last = saNum('saLast');
+  if((step !== null && isNaN(step)) || (last !== null && isNaN(last))){ showToast('Введите числа, например 0,5.'); return; }
+  if(step === null && last === null){ showToast('Задайте шаг контраста или контраст последней позиции.'); return; }
+  const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
+  const sList = [];
+  for(let v = 10; v <= 99; v++) sList.push(v);
+  if(!sList.includes(gen)) sList.push(gen);
+  saCtx = {rows, step, last, gen, sList, c0: saR1(contrastRef(rows[0].hex))};
+  const res = saSimulate(saCtx, null);
+  if(res.ask){
+    saMessage('Шаг проходит не на всех переходах. Поправка на проблемных переходах:');
+    saButtons('ask');
+    return;
+  }
+  saFinish(res);
+}
+function saChoose(corr){
+  if(!saCtx) return;
+  saFinish(saSimulate(saCtx, corr));
+}
+function saFinish(res){
+  const f1 = v => v.toFixed(1);
+  if(saCtx.last !== null && Math.abs(res.lastC - saCtx.last) > 0.05 + 1e-9){
+    saPending = res.picks;
+    saMessage(`Финишный контраст ${f1(saCtx.last)} недостижим, получается ${f1(res.lastC)}.`);
+    saButtons('confirm');
+    return;
+  }
+  applySA(res.picks);
+  closeSA();
+  showToast(res.stuck ? 'S подобраны, но не на всех переходах шаг выдержан.' : 'S подобраны.');
+}
+function applySANearest(){
+  if(!saPending) return;
+  applySA(saPending);
+  closeSA();
+  showToast('S подобраны.');
+}
+function applySA(picks){
+  const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
+  sUndo.push(lastRows.slice());
+  lastRows = lastRows.map((r, i) => {
+    if(i === 0) return r;
+    const sv = picks[i - 1];
+    if(sv === gen) return rowWithSat(lastHue, r.L, lastSat, lastMaxVal);
+    const nr = rowWithSat(lastHue, r.L, sv / 100, lastMaxVal);
+    nr.sOv = sv;
+    return nr;
+  });
+  selChecked.clear(); selUndoDone = false;
+  document.getElementById('sVal').value = '';
+  rerenderTable();
+}
 const REBUILD_ENABLED = false; // функция «Перестроить» заблокирована (код сохранён)
 function selectRebuild(){
   if(!REBUILD_ENABLED) return;
@@ -1005,6 +1162,14 @@ function updateBuildBtn(){
   if(!b) return;
   if(returned && !returned.open) return;
   b.disabled = (builtKey !== null && paramsKey() === builtKey);
+}
+function clearFirstScreen(){
+  if(returned) return;
+  cancelBuild();
+  ['genHue','genStart','genEndL','genEndC'].forEach(id => { document.getElementById(id).value = ''; });
+  Object.keys(autoFill).forEach(k => delete autoFill[k]);
+  setImportApplied(false);
+  updateBuildBtn();
 }
 function cancelBuild(){
   if(returned) return;
@@ -2253,6 +2418,15 @@ function updateMaxFields(){
   g('genMaxC').value = peakC.toFixed(1);
 }
 document.getElementById('selectScreen').addEventListener('input', updateMaxFields);
+function updateHueName(){
+  const hue = parseFloat(document.getElementById('genHue').value);
+  let nm = '';
+  if(!isNaN(hue)){ try{ nm = getNameForHue(hue); }catch(e){ nm = ''; } }
+  const el = document.getElementById('genHueName');
+  if(el.value !== nm) el.value = nm;
+}
+document.getElementById('selectScreen').addEventListener('input', updateHueName);
+setInterval(updateHueName, 200);
 setInterval(updateMaxFields, 200);
 
 /* ---------- Preview ---------- */
