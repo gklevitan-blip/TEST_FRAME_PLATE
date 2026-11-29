@@ -45,6 +45,15 @@
   .set-header input[type=checkbox]{width:16px; height:16px;}
   .set-header input[type=checkbox]:checked::after{left:4px; top:1px; width:4px; height:8px;}
   .row{display:flex; gap:10px; flex-wrap:wrap;}
+  .s-btn{padding:7px 0; width:32px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; border-radius:8px; background:var(--accent); border-color:var(--accent); color:#fff;}
+  .s-btn.on{box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--accent);}
+  .split-lab{display:flex; gap:0;}
+  .split-lab label{flex:1 1 0; min-width:0;}
+  .split{display:flex;}
+  .split input{flex:1 1 0; min-width:0; width:50%;}
+  .split input:first-child{border-radius:8px 0 0 8px;}
+  .split input.maxv{border-radius:0 8px 8px 0; border-left:1px solid var(--line); background:#2c2f34; color:var(--ink); cursor:default;}
+  .split input.maxv:focus{outline:none;}
   .row > div{flex:1; min-width:100px;}
   button{
     padding:9px 14px; border:1px solid var(--line); border-radius:8px;
@@ -173,15 +182,21 @@
       </div>
       <div class="row">
         <div><label>Hue (°)</label><input type="number" id="genHue" min="0" max="360"></div>
-        <div><label>Старт L</label><input type="number" id="genStart" oninput="onStartLInput(this)" onchange="onStartLBlur(this)"></div>
+        <div><label>Старт L=</label><input type="number" id="genStart" oninput="onStartLInput(this)" onchange="onStartLBlur(this)"></div>
       </div>
       <div class="row">
         <div><label>Шаг</label><input type="number" id="genStep" value="8" step="0.1" placeholder="—"></div>
         <div><label>Кол-во позиций</label><input type="number" id="genCount" value="8" min="1" max="60"></div>
       </div>
       <div class="row">
-        <div><label>End L</label><input type="number" id="genEndL" placeholder="—" min="0" max="255" step="1"></div>
-        <div><label>End C*</label><input type="number" id="genEndC" placeholder="—" min="0" step="0.1"></div>
+        <div>
+          <div class="split-lab"><label>End L=</label><label>Max L</label></div>
+          <div class="split"><input type="number" id="genEndL" placeholder="—" min="0" max="255" step="1"><input type="text" id="genMaxL" class="maxv" readonly tabindex="-1"></div>
+        </div>
+        <div>
+          <div class="split-lab"><label>End C*=</label><label>Max C*</label></div>
+          <div class="split"><input type="number" id="genEndC" placeholder="—" min="0" step="0.1"><input type="text" id="genMaxC" class="maxv" readonly tabindex="-1"></div>
+        </div>
       </div>
       <div class="row">
         <div style="flex:0 0 80px; min-width:70px;"><label>Brightness</label><input type="number" id="genMax" value="255" min="1" max="255"></div>
@@ -270,11 +285,10 @@
           <button type="button" style="padding:7px 10px;" onclick="selectRebuild()">Перестроить</button>
         </span>
         <span id="sTools" style="display:contents;">
-        <label style="display:flex; align-items:center; gap:6px; color:var(--ink); margin:6px 0; white-space:nowrap;">
-          <input type="checkbox" id="sChk" onchange="onSChk()">
-          S=
-        </label>
+        <span style="display:flex; align-items:center; gap:8px; margin-right:16px;">
+        <button type="button" id="sBtn" class="s-btn" onclick="onSBtn()">S</button>
         <input type="number" id="sVal" class="hidden" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
+        </span>
         <button type="button" id="undoSBtn" style="padding:7px 10px;" onclick="undoS()" disabled>Отменить</button>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
         </span>
@@ -867,9 +881,9 @@ function undoS(){
 function updateSelUI(){
   const b = document.getElementById('selBtn');
   if(b) b.classList.toggle('primary', selMode);
-  const c = document.getElementById('sChk');
+  const c = document.getElementById('sBtn');
   if(c){
-    c.checked = selMode;
+    c.classList.toggle('on', selMode);
     document.getElementById('sVal').classList.toggle('hidden', !selMode);
     if(!selMode) document.getElementById('sVal').value = '';
   }
@@ -878,9 +892,9 @@ function rowWithSat(hue, L, satFrac, maxVal){
   const [r,g,b] = hlsToRgb(hue, L/255, satFrac, maxVal);
   return {hex: toHex(r,g,b), L, real: rgbToLstar255(r,g,b), C: labC(r,g,b).C, pct: pctOf(r,g,b,maxVal)};
 }
-function onSChk(){
-  const on = document.getElementById('sChk').checked;
-  if(on && !lastRows){ document.getElementById('sChk').checked = false; return; }
+function onSBtn(){
+  const on = !selMode;
+  if(on && !lastRows) return;
   selMode = on; selChecked.clear();
   updateSelUI(); rerenderTable();
 }
@@ -2206,6 +2220,24 @@ document.getElementById('selectScreen').addEventListener('input', e => {
   if(returned && returned.open && ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat'].includes(e.target.id)) returned.dirty = true;
 });
 
+
+// Max L / Max C*: L и C* максимальной цветности для текущих Hue / Brightness / Saturation
+let maxFieldsKey = null;
+function updateMaxFields(){
+  const g = id => document.getElementById(id);
+  const hue = parseFloat(g('genHue').value);
+  const maxVal = parseFloat(g('genMax').value) || 255;
+  const sat = (parseFloat(g('genSat').value) || 0) / 100;
+  const key = hue + '|' + maxVal + '|' + sat;
+  if(key === maxFieldsKey) return;
+  maxFieldsKey = key;
+  if(isNaN(hue) || hue < 0 || hue > 360){ g('genMaxL').value = ''; g('genMaxC').value = ''; return; }
+  const {peakC, peakL} = findPeakC(hue, maxVal, sat);
+  g('genMaxL').value = peakL;
+  g('genMaxC').value = peakC.toFixed(1);
+}
+document.getElementById('selectScreen').addEventListener('input', updateMaxFields);
+setInterval(updateMaxFields, 200);
 
 /* ---------- Preview ---------- */
 const PREVIEW_KEY_PFX = 'generator_obojm_preview_v1_';
