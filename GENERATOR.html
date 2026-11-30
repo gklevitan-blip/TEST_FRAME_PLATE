@@ -2527,7 +2527,8 @@ async function sendToPreview(){
     });
     savePreview();
   }
-  if(fromReturn) exitReturn(); else clearFirstScreen();
+  if(fromReturn) exitReturn();
+  clearFirstScreen();
   openPreview();
 }
 function pvEffName(x){ return (x.name ? x.name : fallbackName(x.hue)).trim(); }
@@ -2610,7 +2611,23 @@ function pvSelectAll(){
   savePreview();
   renderPreview();
 }
+function pvCompare(a, b){
+  const ha = isNaN(a.hue) ? 9999 : a.hue, hb = isNaN(b.hue) ? 9999 : b.hue;
+  if(ha !== hb) return ha - hb;
+  const la = a.rows && a.rows.length ? a.rows[a.rows.length - 1].L : 0;
+  const lb = b.rows && b.rows.length ? b.rows[b.rows.length - 1].L : 0;
+  return la - lb;
+}
+function pvOrderKey(x){
+  let i = x.guest ? -1 : sets.findIndex(s => s.sig === x.sig);
+  if(i >= 0) return i;
+  i = sets.findIndex(s => compareSets(x, s) < 0);
+  if(i === -1) i = sets.length;
+  return i - 0.5;
+}
 function renderPreview(){
+  const pvKeys = new Map(previewItems.map(x => [x, pvOrderKey(x)]));
+  previewItems.sort((a, b) => (pvKeys.get(a) - pvKeys.get(b)) || pvCompare(a, b) || (a.id - b.id));
   const c = document.getElementById('previewContainer');
   if(!previewItems.length){ c.innerHTML = ''; updatePvSelAll(); return; }
   c.innerHTML = previewItems.map(s => {
@@ -2655,7 +2672,12 @@ function pvReturn(id){
   const s = previewItems.find(x => x.id === id);
   if(!s || s.guest || !s.snap) return;
   if(returned){ showToast('Сначала завершите возврат.'); return; }
-  if(lastRows){ showToast('На первом экране уже есть ряд.'); return; }
+  if(lastRows){
+    const sg = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
+    const kept = previewItems.some(x => !x.guest && x.sig === sg) || sets.some(x => x.sig === sg);
+    if(!kept && !confirm('На первом экране ряд, которого нет ни в Preview, ни на втором экране. Заменить его?')) return;
+    clearFirstScreen();
+  }
   const g = e => document.getElementById(e);
   const sn = s.snap;
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
@@ -3183,6 +3205,14 @@ try{ const v = localStorage.getItem(REF_FONT_KEY); if(v !== null) document.getEl
   const sel = () => setTimeout(() => { try{ el.select(); }catch(e){} }, 0);
   el.addEventListener('focus', sel);
   el.addEventListener('click', sel);
+});
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if(t && t.matches && t.matches('#refFontDef, #refPlateDef, .cr-inp')) setTimeout(() => { try{ t.select(); }catch(err){} }, 0);
+});
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if(t && t.matches && t.matches('.cr-inp, #refFontDef, #refPlateDef')) setTimeout(() => { try{ t.select(); }catch(err){} }, 0);
 });
 resetPlateIdxToDefault();
 onRefFontChange();
