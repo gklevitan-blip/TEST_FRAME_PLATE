@@ -219,7 +219,7 @@
       </div>
       <div class="btn-row" id="cancelRow">
         <button type="button" id="cancelBuildBtn" onclick="cancelBuild()">Отменить</button>
-        <button type="button" id="clearFieldsBtn" onclick="clearFirstScreen()" style="margin-left:auto; color:#e5484d; border-color:#e5484d; width:38px; padding:9px 0; font-size:15px; line-height:1;">✕</button>
+        <button type="button" id="clearFieldsBtn" onclick="clearFieldsOnly()" style="margin-left:auto; color:#e5484d; border-color:#e5484d; width:38px; padding:9px 0; font-size:15px; line-height:1;">✕</button>
       </div>
       <div class="btn-row hidden" id="returnRow">
         <button id="retResetBtn" onclick="resetReturn()" style="color:#e5484d; border-color:#e5484d; width:38px; padding:9px 0; font-size:15px; line-height:1;">✕</button>
@@ -898,7 +898,7 @@ function updateSUndoUI(){
   const anyOv = !!lastRows && lastRows.some(x => x.sOv !== undefined);
   if(u) u.disabled = !sUndo.length;
   if(r) r.disabled = !(sUndo.length || anyOv);
-  if(p) p.disabled = !lastRows || !!returned;
+  if(p) p.disabled = !lastRows || (!!returned && (!returned.open || returned.dirty));
 }
 function askResetS(){
   if(!lastRows) return;
@@ -1167,7 +1167,7 @@ function updateBuildBtn(){
   if(returned && !returned.open) return;
   b.disabled = (builtKey !== null && paramsKey() === builtKey);
 }
-function clearFirstScreen(){
+function clearFieldsOnly(){
   if(returned) return;
   cancelBuild();
   ['genHue','genStart','genEndL','genEndC'].forEach(id => { document.getElementById(id).value = ''; });
@@ -2493,7 +2493,9 @@ function clearFirstScreen(){
   updateBuildBtn();
 }
 async function sendToPreview(){
-  if(returned || !lastRows) return;
+  if(!lastRows) return;
+  if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
+  const fromReturn = !!returned;
   const g = id => document.getElementById(id);
   if(selMode){ selMode = false; selChecked.clear(); updateSelUI(); }
   const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
@@ -2525,7 +2527,7 @@ async function sendToPreview(){
     });
     savePreview();
   }
-  clearFirstScreen();
+  if(fromReturn) exitReturn(); else clearFirstScreen();
   openPreview();
 }
 function pvEffName(x){ return (x.name ? x.name : fallbackName(x.hue)).trim(); }
@@ -3176,6 +3178,12 @@ loadNames();
 applyModeUI();
 try{ const d = localStorage.getItem(REF_FONT_DEF_KEY); if(d !== null && d !== '') document.getElementById('refFontDef').value = d; }catch(e){}
 try{ const v = localStorage.getItem(REF_FONT_KEY); if(v !== null) document.getElementById('refFontHue').value = v; }catch(e){}
+['plateIdx','fontIdx'].forEach(id => {
+  const el = document.getElementById(id);
+  const sel = () => setTimeout(() => { try{ el.select(); }catch(e){} }, 0);
+  el.addEventListener('focus', sel);
+  el.addEventListener('click', sel);
+});
 resetPlateIdxToDefault();
 onRefFontChange();
 onRefPlateChange();
