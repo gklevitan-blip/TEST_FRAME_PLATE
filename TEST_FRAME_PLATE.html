@@ -617,6 +617,11 @@
           <div style="display:flex; align-items:center; gap:10px; margin-top:26px;">
             <div class="rainbow-wrap"><input type="color" id="fgCustomColor"></div>
             <span style="font-size:12px; color:var(--ink-dim);">или RGB</span>
+            <div style="margin-left:auto; display:flex; align-items:center; gap:6px;">
+              <input type="checkbox" id="previewFontsCheck" style="width:18px; height:18px; flex-shrink:0;">
+              <label for="previewFontsCheck" style="font-size:12px; color:var(--ink-dim); white-space:nowrap;">Заменить на Preview</label>
+              <input type="file" id="previewFontsInput" accept=".txt,text/plain" multiple style="display:none;">
+            </div>
           </div>
         </div>
         <div class="control-block">
@@ -726,6 +731,34 @@ const DATA = {
 };
 const BUILD = {"id":"bmx0ur21k","date":"28.11.2026"};
 const FILE_DATA = JSON.parse(JSON.stringify(DATA));
+const PREVIEW = { on: false, data: null, names: [] };
+function fgFam(f){
+  return (f.fgPrev && PREVIEW.on && PREVIEW.data && PREVIEW.data[f.fgFamily]) || DATA.text[f.fgFamily];
+}
+function fgNum(f, list, idx){
+  const fam = fgFam(f);
+  return (fam && fam.preview) ? Number(list[idx].split(":")[1]) : idx + 1;
+}
+function freezeFg(f){
+  if (!f.fgPrev) return;
+  if (!f.fgCustomHex){
+    const fam = PREVIEW.data && PREVIEW.data[f.fgFamily];
+    if (fam){
+      const l = fam.list;
+      f.fgCustomHex = ("#" + l[clampIndex(f.fgIndex, l.length)].split(":")[0]).toUpperCase();
+    } else f.fgCustomHex = "#FFFFFF";
+    f.fgCustomSet = true;
+  }
+  f.fgFamily = null;
+  f.fgIndex = 0;
+  f.fgPrev = false;
+}
+function frozenIfPrev(f){
+  if (!f || !f.fgPrev) return f;
+  const c = Object.assign({}, f);
+  freezeFg(c);
+  return c;
+}
 
 const PLACEHOLDER_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#7A8C74"/></svg>'
@@ -795,11 +828,11 @@ function loadState(){
 function saveState(){
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      frames: state.frames,
+      frames: state.frames.map(frozenIfPrev),
       activeFrameId: state.activeFrameId,
       comboList: state.comboList,
       savedCombos: state.savedCombos,
-      placeholderSettings: state.placeholderSettings,
+      placeholderSettings: frozenIfPrev(state.placeholderSettings),
       lastSizing: state.lastSizing,
       sizingDefaultsVersion: state.sizingDefaultsVersion,
       removed: state.removed,
@@ -940,7 +973,7 @@ function currentBgHex(){
 function currentFgHex(){
   const f = activeFrame();
   if (f.fgCustomHex) return f.fgCustomHex;
-  const list = DATA.text[f.fgFamily].list;
+  const list = fgFam(f).list;
   const idx = clampIndex(f.fgIndex, list.length);
   return hexOf(list[idx]);
 }
@@ -960,14 +993,14 @@ function hueOptLabel(obj, name){
   const h = obj[name].hue;
   return (h === null || h === undefined) ? name : name + " [" + h + "\u00B0]";
 }
-function populateSelect(sel, obj, onChange){
+function populateSelect(sel, obj, onChange, names){
   sel.innerHTML = "";
   const ph = document.createElement("option");
   ph.value = "";
   ph.textContent = "Выбрать…";
   ph.disabled = true;
   sel.appendChild(ph);
-  namesAlpha(obj).forEach(name => {
+  (names || namesAlpha(obj)).forEach(name => {
     const opt = document.createElement("option");
     opt.value = name;
     opt.textContent = hueOptLabel(obj, name);
@@ -975,14 +1008,14 @@ function populateSelect(sel, obj, onChange){
   });
   sel.onchange = () => onChange(sel.value);
 }
-function populateFsSelect(sel, obj, onFamily, onCustom){
+function populateFsSelect(sel, obj, onFamily, onCustom, names){
   sel.innerHTML = "";
   const ph = document.createElement("option");
   ph.value = "";
   ph.textContent = "Выбрать…";
   ph.disabled = true;
   sel.appendChild(ph);
-  namesAlpha(obj).forEach(name => {
+  (names || namesAlpha(obj)).forEach(name => {
     const opt = document.createElement("option");
     opt.value = name;
     opt.textContent = hueOptLabel(obj, name);
@@ -1048,8 +1081,10 @@ function setBgFamily(name){
 }
 function setFgFamily(name){
   const f = activeFrame();
+  const fam = PREVIEW.on ? PREVIEW.data[name] : DATA.text[name];
   f.fgFamily = name;
-  f.fgIndex = clampIndex(f.fgIndex, DATA.text[name].list.length);
+  f.fgPrev = !!PREVIEW.on;
+  f.fgIndex = clampIndex(f.fgIndex, fam.list.length);
   f.fgCustomHex = null;
   syncFgUI(); updateStage(); saveState();
 }
@@ -1077,8 +1112,8 @@ function refreshBgSwatches(){
 }
 function refreshFgSwatches(){
   const f = activeFrame();
-  const idx = f.fgCustomHex ? -1 : clampIndex(f.fgIndex, f.fgFamily ? DATA.text[f.fgFamily].list.length : 0);
-  renderSwatchRow(document.getElementById("fgSwatches"), f.fgFamily, DATA.text, idx, pickFgSwatch);
+  const idx = f.fgCustomHex ? -1 : clampIndex(f.fgIndex, f.fgFamily ? fgFam(f).list.length : 0);
+  renderSwatchRow(document.getElementById("fgSwatches"), f.fgFamily, { [f.fgFamily]: fgFam(f) }, idx, pickFgSwatch);
 }
 function refreshBgFsSwatches(){
   const f = activeFrame();
@@ -1087,8 +1122,8 @@ function refreshBgFsSwatches(){
 }
 function refreshFgFsSwatches(){
   const f = activeFrame();
-  const idx = f.fgCustomHex ? -1 : clampIndex(f.fgIndex, f.fgFamily ? DATA.text[f.fgFamily].list.length : 0);
-  renderSwatchRow(document.getElementById("fgFsSwatches"), f.fgFamily, DATA.text, idx, pickFgSwatch);
+  const idx = f.fgCustomHex ? -1 : clampIndex(f.fgIndex, f.fgFamily ? fgFam(f).list.length : 0);
+  renderSwatchRow(document.getElementById("fgFsSwatches"), f.fgFamily, { [f.fgFamily]: fgFam(f) }, idx, pickFgSwatch);
 }
 
 function bgCustomShown(f){ return !!f.bgCustomHex && (f.bgCustomSet || f.bgCustomHex.toUpperCase() !== "#000000"); }
@@ -1110,8 +1145,9 @@ function syncFgUI(){
   const f = activeFrame();
   const fgSelEl = document.getElementById("fgFamilySelect");
   const fgFsSelEl = document.getElementById("fgFsSelect");
-  if (fgSelEl) fgSelEl.value = f.fgFamily || "";
-  if (fgFsSelEl) fgFsSelEl.value = fgCustomShown(f) ? "__custom__" : (f.fgFamily || "");
+  const fgSelVal = PREVIEW.on ? (f.fgPrev && f.fgFamily ? f.fgFamily : "") : (f.fgFamily || "");
+  if (fgSelEl) fgSelEl.value = fgSelVal;
+  if (fgFsSelEl) fgFsSelEl.value = fgCustomShown(f) ? "__custom__" : fgSelVal;
   refreshFgSwatches();
   refreshFgFsSwatches();
   document.getElementById("fgFsCustomWrap").style.display = fgCustomShown(f) ? "block" : "none";
@@ -1147,9 +1183,9 @@ function bgLabel(full){
 function fgLabel(full){
   const f = activeFrame();
   if (f.fgCustomHex) return "RGB_" + currentFgHex().replace("#","").toUpperCase() + (full ? " [" + hlsInfo(currentFgHex()) + "]" : " [" + hexHls(currentFgHex()).hue + "°]");
-  const list = DATA.text[f.fgFamily].list;
+  const list = fgFam(f).list;
   const idx = clampIndex(f.fgIndex, list.length);
-  return f.fgFamily + "_" + currentFgHex().replace("#","").toUpperCase() + " (" + (idx+1) + ")";
+  return f.fgFamily + "_" + currentFgHex().replace("#","").toUpperCase() + " (" + fgNum(f, list, idx) + ")";
 }
 
 function relLum(hex){
@@ -1497,9 +1533,9 @@ function addComboToList(triggerBtn){
   if (f.fgCustomHex) {
     font = { hex: currentFgHex(), family: null, index: null };
   } else {
-    const list = DATA.text[f.fgFamily].list;
+    const list = fgFam(f).list;
     const idx = clampIndex(f.fgIndex, list.length);
-    font = { hex: currentFgHex(), family: f.fgFamily, index: idx + 1 };
+    font = { hex: currentFgHex(), family: f.fgFamily, index: fgNum(f, list, idx) };
   }
 
   const fileNameForCombo = f.fileName || "Без кадра";
@@ -1752,17 +1788,63 @@ const bgFsSel = document.getElementById("bgFsSelect");
 const fgFsSel = document.getElementById("fgFsSelect");
 function buildSelects(){
   populateSelect(bgSel, DATA.bg, setBgFamily);
-  populateSelect(fgSel, DATA.text, setFgFamily);
+  const fgSrc = PREVIEW.on ? PREVIEW.data : DATA.text;
+  const fgNames = PREVIEW.on ? PREVIEW.names : null;
+  populateSelect(fgSel, fgSrc, setFgFamily, fgNames);
   populateFsSelect(bgFsSel, DATA.bg, setBgFamily, () => {
     document.getElementById("bgFsCustomWrap").style.display = "block";
     document.getElementById("bgCustomColorFS").click();
   });
-  populateFsSelect(fgFsSel, DATA.text, setFgFamily, () => {
+  populateFsSelect(fgFsSel, fgSrc, setFgFamily, () => {
     document.getElementById("fgFsCustomWrap").style.display = "block";
     document.getElementById("fgCustomColorFS").click();
-  });
+  }, fgNames);
 }
 buildSelects();
+
+/* ---------- Preview fonts (memory only, base untouched) ---------- */
+const previewChk = document.getElementById("previewFontsCheck");
+const previewInp = document.getElementById("previewFontsInput");
+function turnOffPreview(){
+  allFrames().forEach(freezeFg);
+  PREVIEW.on = false; PREVIEW.data = null; PREVIEW.names = [];
+  previewChk.checked = false;
+  buildSelects(); syncFgUI(); updateStage(); saveState();
+}
+previewChk.addEventListener("click", e => {
+  if (PREVIEW.on){ turnOffPreview(); return; }
+  e.preventDefault();
+  previewInp.value = "";
+  previewInp.click();
+});
+previewInp.addEventListener("change", async () => {
+  const files = Array.from(previewInp.files || []);
+  if (!files.length) return;
+  const items = [];
+  for (const file of files){
+    let txt = "";
+    try { txt = await file.text(); } catch(e){ continue; }
+    const list = [];
+    txt.split(/\r?\n/).forEach(line => {
+      const m = line.match(/^\s*#?([0-9A-Fa-f]{6})\s+L\s*=\s*(\d+)/);
+      if (m) list.push(m[1].toUpperCase() + ":" + m[2]);
+    });
+    if (!list.length) continue;
+    const base = file.name.replace(/\.[^.]*$/, "");
+    const m2 = base.match(/^\s*(\d+)[\s_.\-]+(.+)$/);
+    items.push({ name: (m2 ? m2[2] : base).trim(), num: m2 ? parseInt(m2[1], 10) : Infinity, list: list });
+  }
+  if (!items.length){ showToast("В файлах нет значений"); return; }
+  items.sort((a, b) => a.num === b.num ? NAME_COLLATOR.compare(a.name, b.name) : a.num - b.num);
+  PREVIEW.data = {}; PREVIEW.names = [];
+  items.forEach(it => {
+    if (!PREVIEW.data[it.name]) PREVIEW.names.push(it.name);
+    PREVIEW.data[it.name] = { hue: null, params: "", list: it.list, preview: true };
+  });
+  PREVIEW.on = true;
+  previewChk.checked = true;
+  buildSelects(); syncFgUI();
+});
 
 /* ---------- deleting families (from the reference) ---------- */
 function allFrames(){ return state.frames.concat([state.placeholderSettings]); }
@@ -1773,7 +1855,8 @@ function kindKeys(kind){
 }
 function frameHex(fr, K){
   if (fr[K.custom]) return fr[K.custom];
-  const list = DATA[K.data][fr[K.fam]].list;
+  const src = (K.data === "text" && fr.fgPrev && PREVIEW.on && PREVIEW.data && PREVIEW.data[fr.fgFamily]) ? PREVIEW.data[fr.fgFamily] : DATA[K.data][fr[K.fam]];
+  const list = src.list;
   return hexOf(list[clampIndex(fr[K.idx], list.length)]);
 }
 async function deleteFamily(kind, name){
@@ -1781,7 +1864,7 @@ async function deleteFamily(kind, name){
   if (!DATA[K.data][name]) return;
   if (await confirmBanner("Удалить семейство «" + name + "» целиком?")) {
     allFrames().forEach(fr => {
-      if (fr[K.fam] === name) {
+      if (fr[K.fam] === name && !(K.data === "text" && fr.fgPrev)) {
         if (!fr[K.custom]) fr[K.custom] = frameHex(fr, K);
         fr[K.fam] = null;
       }
@@ -2187,7 +2270,7 @@ async function renameFamily(kind, oldName){
   if (!rf.includes(oldName)) rf.push(oldName);
   (state.removed[K.data].sigs = state.removed[K.data].sigs || {})[oldName] = famSig(FILE_DATA[K.data][oldName] || fam);
   putFamily(kind, finalName, fam);
-  allFrames().forEach(fr => { if (fr[K.fam] === oldName) fr[K.fam] = finalName; });
+  allFrames().forEach(fr => { if (fr[K.fam] === oldName && !(K.data === "text" && fr.fgPrev)) fr[K.fam] = finalName; });
   refreshAfterFamilyChange();
 }
 
