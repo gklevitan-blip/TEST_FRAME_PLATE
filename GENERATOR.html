@@ -120,6 +120,9 @@
   .topbar .left-actions, .topbar .right-actions{display:flex; gap:8px; flex-wrap:wrap;}
   .set-block{margin-bottom:24px;}
   .edited-param{border:1px solid var(--accent); border-radius:4px; padding:0 4px;}
+  .src-badge{border:1px solid; border-radius:4px; padding:0 4px; margin-right:6px; font-size:13px; font-family:ui-monospace,Menlo,monospace; color:#ccc;}
+  .src-base{border-color:#e5484d;}
+  .src-pv{border-color:var(--ok-green);}
   .set-header{
     display:flex; align-items:center; gap:8px;
     font-size:13px; color:#ccc; font-family:ui-monospace,Menlo,monospace; margin-bottom:6px;
@@ -547,6 +550,18 @@ let lastSat = 1.0;
 let lastStep = null;
 let lastStepOriginal = null;
 let returned = null; // {id, pre, open, dirty, locked} — семейство, возвращённое со второго экрана на первый
+let pvEdit = null; // {id} — ряд, возвращённый из Preview на первый экран (правится именно он)
+let lastWorkedSetId = null; // последнее семейство второго экрана, с которым работали
+function srcBadge(){
+  if(returned) return '<span class="src-badge src-base">BASE</span>';
+  if(pvEdit) return '<span class="src-badge src-pv">PREVIEW</span>';
+  return '';
+}
+function scrollToEl(elId){
+  const el = document.getElementById(elId);
+  if(!el) return;
+  window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - 12));
+}
 
 let toastTimer = null;
 function showToast(msg){
@@ -1177,6 +1192,7 @@ function clearFieldsOnly(){
 }
 function cancelBuild(){
   if(returned) return;
+  pvEdit = null;
   selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
   sUndo = []; lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
@@ -1188,7 +1204,7 @@ function cancelBuild(){
 }
 
 function renderTable(hue, maxVal, rows, sat, step){
-  let html = `<div class="hint" style="margin-bottom:8px;">${summaryLine(hue, maxVal, rows, sat, step)}</div>`;
+  let html = `<div class="hint" style="margin-bottom:8px;">${srcBadge()}${summaryLine(hue, maxVal, rows, sat, step)}</div>`;
   const showCR = (mode === 'fonts' && !!findRefPlateSet()) || (mode === 'plates' && document.getElementById('fontChk').checked && !!findRefFontSet());
   const anyS = selMode || rows.some(r => r.sOv !== undefined);
   html += '<table><tr><th>№</th>' + (anyS ? '<th></th>' : '') + '<th></th><th>HEX</th><th>L</th><th>CIE L*</th><th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
@@ -1728,11 +1744,13 @@ async function addSet(){
     expandedSets.delete(replaceOld.id);
     sets = sets.filter(x => x !== replaceOld);
   }
-  insertSetSorted({id: nextId++, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows: lastRows, selected:false, sig, name: tail ? fin : nm0, nameTail: tail || undefined, isNew:true});
+  const newId = nextId++;
+  lastWorkedSetId = newId;
+  insertSetSorted({id: newId, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows: lastRows, selected:false, sig, name: tail ? fin : nm0, nameTail: tail || undefined, isNew:true});
   saveSets();
   renderSets();
   clearFirstScreen();
-  showResults();
+  showResults(newId);
 }
 
 let editSession = null; // {id, rows, step, sat} — точный бэкап на момент выбора строки, до любого «Применить»
@@ -2068,7 +2086,7 @@ function renderSets(){
     }).join('');
     const detail = isOpen ? detailTable(s.rows, stripCr[s.id]) : '';
     return `
-      <div class="set-block">
+      <div class="set-block" id="setblock-${s.id}">
         <div class="set-header">
           <input type="checkbox" ${s.selected?'checked':''} onchange="toggleSelect(${s.id}, this.checked)">
           <span class="set-header-text" id="header-${s.id}">${header}</span>
@@ -2168,12 +2186,29 @@ function clearEditBoxes(){
   clearEditBoxesUI();
 }
 
-function showResults(){
+function secondFocusId(){
+  if(returned && sets.some(x => x.id === returned.id)) return returned.id;
+  if(lastRows){
+    const sg = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
+    let f = sets.find(x => x.sig === sg);
+    if(!f){
+      const pe = pvEdit ? previewItems.find(x => x.id === pvEdit.id) : null;
+      const cands = sets.filter(x => Number(x.hue) === Number(lastHue));
+      f = (pe && cands.find(x => setEffName(x).toLowerCase() === pvEffName(pe).toLowerCase())) || cands[0];
+    }
+    if(f) return f.id;
+  }
+  return sets.some(x => x.id === lastWorkedSetId) ? lastWorkedSetId : null;
+}
+// focusId: число — перейти к этому семейству; null — без прокрутки; не задан — к тому, с которым работали
+function showResults(focusId){
   document.getElementById('selectScreen').classList.add('hidden');
   document.getElementById('resultScreen').classList.remove('hidden');
   renderSets();
   clearEditBoxes();
   applyViewOnly();
+  const id = focusId === undefined ? secondFocusId() : focusId;
+  if(id !== null && id !== undefined) scrollToEl('setblock-' + id);
 }
 function showSelect(){
   if(sets.some(s => s.selected)){
@@ -2196,7 +2231,7 @@ function captureFirstScreen(){
     fontChk: g('fontChk').checked,
     rowHidden: g('refCheckRow').classList.contains('hidden'),
     genOut: g('genOut').innerHTML, addDis: g('addBtn').disabled,
-    lastRows, lastRowsOriginal, lastHue, lastMaxVal, lastSat, lastStep, lastStepOriginal, lastFontIdx, lastPlateIdx, builtKey, sUndo: sUndo.slice(),
+    lastRows, lastRowsOriginal, lastHue, lastMaxVal, lastSat, lastStep, lastStepOriginal, lastFontIdx, lastPlateIdx, builtKey, sUndo: sUndo.slice(), pvEdit,
     autoFill: JSON.parse(JSON.stringify(autoFill))
   };
 }
@@ -2210,7 +2245,7 @@ function restoreFirstScreen(pre){
   lastHue = pre.lastHue; lastMaxVal = pre.lastMaxVal; lastSat = pre.lastSat;
   lastStep = pre.lastStep; lastStepOriginal = pre.lastStepOriginal;
   lastFontIdx = pre.lastFontIdx; lastPlateIdx = pre.lastPlateIdx;
-  builtKey = pre.builtKey; updateBuildBtn();
+  builtKey = pre.builtKey; pvEdit = pre.pvEdit || null; updateBuildBtn();
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
   Object.assign(autoFill, pre.autoFill);
 }
@@ -2240,7 +2275,8 @@ function populateFromSet(s){
   g('genSat').value = Math.round(s.sat * 10000) / 100;
   sUndo = [];
   lastRows = s.rows.map(r => ({...r}));
-  lastRowsOriginal = s.rows.map(r => ({...r}));
+  // «оригинал» для Сброса S — ряд без точечных S (иначе Сброс ничего не меняет)
+  lastRowsOriginal = s.rows.map(r => r.sOv === undefined ? {...r} : rowWithSat(s.hue, r.L, s.sat, s.maxVal));
   lastHue = s.hue; lastMaxVal = s.maxVal; lastSat = s.sat;
   lastStep = s.step; lastStepOriginal = s.step;
   selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
@@ -2290,6 +2326,7 @@ function returnToFirst(id){
   if(!s) return;
   if(selMode) exitSel();
   returned = {id, pre: captureFirstScreen(), open: false, dirty: false, locked: false};
+  pvEdit = null; lastWorkedSetId = id;
   document.getElementById('resultScreen').classList.add('hidden');
   document.getElementById('selectScreen').classList.remove('hidden');
   populateFromSet(s);
@@ -2386,9 +2423,12 @@ async function commitReturn(m){
   };
   if(m === 'replace'){
     sets = sets.filter(x => x !== s);
+    lastWorkedSetId = s.id;
     insertSetSorted({...base, id: s.id, editTag: 'Изменен', isNew: !!s.isNew, wasParams: wasP});
   } else {
-    insertSetSorted({...base, id: nextId++, editTag: 'Добавлен здесь', isNew: true});
+    const nid = nextId++;
+    lastWorkedSetId = nid;
+    insertSetSorted({...base, id: nid, editTag: 'Добавлен здесь', isNew: true});
   }
   saveSets();
   renderSets();
@@ -2474,6 +2514,7 @@ function loadPreview(){
 }
 function clearFirstScreen(){
   const g = id => document.getElementById(id);
+  pvEdit = null;
   selMode = false; selChecked.clear(); rebuilt = false; sUndo = [];
   lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
@@ -2492,14 +2533,72 @@ function clearFirstScreen(){
   updateSelUI();
   updateBuildBtn();
 }
+function pvSnap(){
+  const g = id => document.getElementById(id);
+  const vals = {};
+  ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat','plateIdx','fontIdx'].forEach(id => vals[id] = g(id).value);
+  return {
+    vals, fontChk: g('fontChk').checked,
+    lastRowsOriginal: lastRowsOriginal.map(r => ({...r})), lastStepOriginal,
+    sUndo: sUndo.map(a => a.map(r => ({...r}))),
+    lastFontIdx, lastPlateIdx, autoFill: JSON.parse(JSON.stringify(autoFill))
+  };
+}
+// Имя для нового ряда этого hue в Preview: базовое, а если занято — с добавкой _1, _2…
+function pvNameFor(hue, skip){
+  const nm0 = getNameForHue(hue);
+  const eff = (nm0 || fallbackName(hue)).trim();
+  const taken = n => previewItems.some(x => x !== skip && !x.guest && pvEffName(x).toLowerCase() === n.toLowerCase());
+  if(!taken(eff)) return nm0;
+  let n = 1; while(taken(withExtra(eff, n))) n++;
+  return withExtra(eff, n);
+}
+function pvFocusId(){
+  if(pvEdit && previewItems.some(x => x.id === pvEdit.id)) return pvEdit.id;
+  if(lastRows){
+    const sg = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
+    const it = previewItems.find(x => !x.guest && x.sig === sg);
+    if(it) return it.id;
+  }
+  return null;
+}
 async function sendToPreview(){
   if(!lastRows) return;
   if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
   const fromReturn = !!returned;
-  const g = id => document.getElementById(id);
   if(selMode){ selMode = false; selChecked.clear(); updateSelUI(); }
   const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
-  if(!previewItems.some(x => !x.guest && x.sig === sig)){
+  const edit = (!fromReturn && pvEdit) ? (previewItems.find(x => x.id === pvEdit.id && !x.guest) || null) : null;
+  const existing = previewItems.find(x => !x.guest && x.sig === sig) || null;
+  let focusId = existing ? existing.id : null;
+  const mk = (id, name) => ({
+    id, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
+    rows: lastRows.map(r => ({...r})), name, sig, selected: false, snap: pvSnap()
+  });
+  if(edit){
+    // правится ряд, возвращённый из Preview: речь всегда о нём
+    if(existing === edit){
+      showToast('Изменений нет.');
+    } else if(existing){
+      showToast('Такой ряд уже есть в Preview: ' + pvEffName(existing) + '.');
+      return;
+    } else {
+      const a = await askReplace(pvEffName(edit));
+      if(a === 'cancel') return;
+      if(a === 'yes'){
+        pvExpanded.delete(edit.id); delete pvStripCr[edit.id];
+        const nm = Number(lastHue) === Number(edit.hue) ? edit.name : pvNameFor(lastHue, edit);
+        previewItems = previewItems.filter(x => x !== edit);
+        previewItems.push(mk(edit.id, nm));
+        focusId = edit.id;
+      } else {
+        const nid = previewNextId++;
+        previewItems.push(mk(nid, pvNameFor(lastHue, null)));
+        focusId = nid;
+      }
+      savePreview();
+    }
+  } else if(!existing){
     const nm0 = getNameForHue(lastHue);
     const eff = (nm0 || fallbackName(lastHue)).trim();
     let fin = eff, tail = '', replaceOld = null;
@@ -2513,23 +2612,14 @@ async function sendToPreview(){
       pvExpanded.delete(replaceOld.id); delete pvStripCr[replaceOld.id];
       previewItems = previewItems.filter(x => x !== replaceOld);
     }
-    const vals = {};
-    ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat','plateIdx','fontIdx'].forEach(id => vals[id] = g(id).value);
-    previewItems.push({
-      id: previewNextId++, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
-      rows: lastRows.map(r => ({...r})), name: tail ? fin : nm0, sig, selected: false,
-      snap: {
-        vals, fontChk: g('fontChk').checked,
-        lastRowsOriginal: lastRowsOriginal.map(r => ({...r})), lastStepOriginal,
-        sUndo: sUndo.map(a => a.map(r => ({...r}))),
-        lastFontIdx, lastPlateIdx, autoFill: JSON.parse(JSON.stringify(autoFill))
-      }
-    });
+    const nid = previewNextId++;
+    previewItems.push(mk(nid, tail ? fin : nm0));
+    focusId = nid;
     savePreview();
   }
   if(fromReturn) exitReturn();
   clearFirstScreen();
-  openPreview();
+  openPreview(focusId);
 }
 function pvEffName(x){ return (x.name ? x.name : fallbackName(x.hue)).trim(); }
 function pvNameTaken(n){ const l = n.toLowerCase(); return previewItems.some(x => !x.guest && pvEffName(x).toLowerCase() === l); }
@@ -2539,7 +2629,7 @@ function pvIsBase(s){
   const l = String(s.name || '').trim().toLowerCase();
   return previewItems.some(x => !x.guest && Number(x.hue) === Number(s.hue) && pvEffName(x).toLowerCase() === l);
 }
-function openPreview(){
+function openPreview(focusId){
   if(returned){ showToast('Сначала завершите возврат.'); return; }
   document.getElementById('selectScreen').classList.add('hidden');
   document.getElementById('resultScreen').classList.add('hidden');
@@ -2548,6 +2638,8 @@ function openPreview(){
   document.getElementById('pvModeLabel').textContent = mode === 'plates' ? 'Plates' : mode === 'subs' ? 'Subtitles' : 'Fonts';
   renderPreview();
   window.scrollTo(0, 0);
+  const fid = (typeof focusId === 'number') ? focusId : pvFocusId();
+  if(fid !== null && fid !== undefined) scrollToEl('pvblock-' + fid);
 }
 function closePreview(){
   document.getElementById('previewScreen').classList.add('hidden');
@@ -2632,7 +2724,8 @@ function renderPreview(){
   if(!previewItems.length){ c.innerHTML = ''; updatePvSelAll(); return; }
   c.innerHTML = previewItems.map(s => {
     const params = s.guest ? escHtml(s.paramsText || ('hue=' + s.hue)) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
-    const header = (s.name ? '<b>' + escHtml(s.name) + '</b>' + (pvIsBase(s) ? ' <span class="edited-param">BASE</span>' : '') + ' — ' : '') + params;
+    const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + '<span class="edited-param">BASE</span>' : '');
+    const header = (nameHtml ? nameHtml + ' — ' : '') + params;
     const isOpen = pvExpanded.has(s.id);
     const crIdx = isOpen ? pvCrIdx(s.id) : null;
     const n = s.rows.length;
@@ -2647,7 +2740,7 @@ function renderPreview(){
     }).join('');
     const detail = isOpen ? detailTable(s.rows, pvStripCr[s.id]) : '';
     return `
-      <div class="set-block">
+      <div class="set-block" id="pvblock-${s.id}">
         <div class="set-header">
           <input type="checkbox" ${s.selected ? 'checked' : ''} onchange="pvToggleSelect(${s.id}, this.checked)">
           <span class="set-header-text">${header}</span>
@@ -2693,6 +2786,7 @@ function pvReturn(id){
   selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
   g('refCheckRow').classList.remove('hidden');
   builtKey = paramsKey();
+  pvEdit = {id: s.id};
   renderTable(lastHue, lastMaxVal, lastRows, lastSat, lastStep);
   g('addBtn').disabled = false;
   closePreview();
@@ -3001,7 +3095,7 @@ function createForAllHues(){
   });
   saveSets();
   renderSets();
-  showResults();
+  showResults(null);
   showToast(`Создано: ${made}` + (skipped ? `, пропущено: ${skipped}` : ''));
 }
 
@@ -3166,6 +3260,7 @@ function setMode(m){
   saveNames();
   savePreview();
   mode = m;
+  pvEdit = null; lastWorkedSetId = null;
   try{ localStorage.setItem(MODE_KEY, mode); }catch(e){}
   sets = []; nextId = 1; expandedSets = new Set(); editSession = null;
   hueNames = [];

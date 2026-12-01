@@ -1843,7 +1843,16 @@ previewInp.addEventListener("change", async () => {
   });
   PREVIEW.on = true;
   previewChk.checked = true;
-  buildSelects(); syncFgUI();
+  if (DATA.bg["Gray"]){
+    allFrames().forEach(fr => {
+      fr.bgFamily = "Gray";
+      fr.bgIndex = clampIndex(3, DATA.bg["Gray"].list.length);
+      fr.bgCustomHex = null;
+      fr.plashkaOpacity = 100;
+    });
+    updateLastSizing();
+  }
+  buildSelects(); syncFgUI(); syncBgUI(); syncOpacityUI(); applyPlashkaColor(); updateStage(); saveState();
 });
 
 /* ---------- deleting families (from the reference) ---------- */
