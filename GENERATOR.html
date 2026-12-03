@@ -429,10 +429,15 @@
       <div><label>Контраст последней</label><input type="text" id="saLast" inputmode="decimal" oninput="document.getElementById('saStep').value=''" onkeydown="if(event.key==='Enter') runSA()"></div>
     </div>
     <div id="saMsg" class="hint hidden" style="margin-top:12px; font-size:13px; color:var(--ink);"></div>
+    <div id="saAskRow" class="hidden">
+      <div class="btn-row" style="justify-content:space-between; gap:8px;">
+        <button type="button" onclick="saChoose(-1, 0.1)">−0,1</button>
+        <button type="button" onclick="saChoose(0, 0.1)">±0,1</button>
+        <button type="button" onclick="saChoose(1, 0.1)">+0,1</button>
+      </div>
+    </div>
     <div class="btn-row" style="justify-content:space-between;">
       <button type="button" onclick="closeSA()">Отмена</button>
-      <button type="button" id="saMinusBtn" class="hidden" onclick="saChoose(-0.1)">−0,1</button>
-      <button type="button" id="saPlusBtn" class="hidden" onclick="saChoose(0.1)">+0,1</button>
       <button type="button" id="saNearBtn" class="hidden" onclick="applySANearest()">Применить</button>
       <button type="button" id="saRunBtn" class="primary" onclick="runSA()">Применить</button>
     </div>
@@ -1039,8 +1044,7 @@ let saCtx = null;
 function saButtons(state){
   const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
   show('saRunBtn', state === 'normal');
-  show('saMinusBtn', state === 'ask');
-  show('saPlusBtn', state === 'ask');
+  show('saAskRow', state === 'ask');
   show('saNearBtn', state === 'confirm');
 }
 function saMessage(text){
@@ -1049,39 +1053,82 @@ function saMessage(text){
   box.classList.toggle('hidden', !text);
 }
 const saR1 = v => Math.round(v * 10) / 10;
-// Идём от позиции к позиции: каждый переход старается снизить контраст на желаемый шаг.
-// corr === null: если переход не проходит, возвращаем {ask:true}; иначе на проблемных переходах шаг = желаемый + corr.
-function saSimulate(ctx, corr){
-  const rows = ctx.rows, n = rows.length, tol = 0.05 + 1e-9;
-  let prev = ctx.c0, stuck = false;
-  const picks = [];
-  const tryStep = st => {
-    const target = prev - st;
-    let best = null, bestD = Infinity;
-    ctx.sList.forEach(sv => {
-      const r = rowWithSat(lastHue, rows[picks.length + 1].L, sv / 100, lastMaxVal);
-      const c = contrastRef(r.hex);
-      const d = Math.abs(c - target);
-      if(d < bestD - 1e-9 || (Math.abs(d - bestD) <= 1e-9 && best && Math.abs(sv - ctx.gen) < Math.abs(best.sv - ctx.gen))){
-        bestD = d; best = {sv, c, d};
-      }
-    });
-    return best;
+// Подбор по всей цепочке (динамическое программирование). На каждом переходе допустимы S, дающие шаг
+// в пределах band от желаемого (0.05 — строго, потом 0.1, 0.2). Среди всех допустимых цепочек берётся та, где
+// меньше всего позиций с изменённым S, затем — меньше суммарный уход S от исходного, затем — ближе шаги к желаемому.
+// Финишный контраст (режим «контраст последней») не ограничивает цепочку: если он недостижим, это сообщит saFinish.
+// Если допустимой цепочки нет: {ask:true, nextBand}, а на последней ступени — запасной вариант «ближе к цели».
+// dir: 0 — отклонение шага в обе стороны, -1 — только шаги меньше желаемого, +1 — только больше.
+function saSimulate(ctx, band, dir){
+  const rows = ctx.rows, n = rows.length;
+  const crCache = {};
+  const crOf = (i, sv) => {
+    const k = i + '/' + sv;
+    if(crCache[k] === undefined) crCache[k] = contrastRef(rowWithSat(lastHue, rows[i].L, sv / 100, lastMaxVal).hex);
+    return crCache[k];
   };
+  const better = (a, b) => {
+    for(let k = 0; k < a.length; k++){
+      if(Math.abs(a[k] - b[k]) > 1e-9) return a[k] < b[k];
+    }
+    return false;
+  };
+  const strict = band <= 0.05 + 1e-9;
+  let states = new Map();
+  states.set(ctx.c0, {cost: [0, 0, 0, 0], picks: []});
+  for(let i = 1; i < n; i++){
+    const isFinal = ctx.last !== null && i === n - 1;
+    const next = new Map();
+    states.forEach((st0, prev) => {
+      const st = ctx.last !== null ? (prev - ctx.last) / (n - i) : ctx.step;
+      const target = prev - st;
+      ctx.sList.forEach(sv => {
+        const c = crOf(i, sv);
+        let fin = 0, d;
+        if(isFinal){
+          d = Math.abs(c - ctx.last);
+          fin = d <= 0.05 + 1e-9 ? 0 : d;
+        } else {
+          d = strict ? Math.abs(c - target) : Math.abs(saR1(c) - target);
+          if(d > band + (strict ? 1e-9 : 1e-6)) return;
+          if(!strict && dir){
+            const dev = target - saR1(c); // < 0: шаг меньше желаемого, > 0: больше
+            if(dir < 0 && dev > 1e-6) return;
+            if(dir > 0 && dev < -1e-6) return;
+          }
+        }
+        const cost = [st0.cost[0] + fin, st0.cost[1] + (sv !== ctx.gen ? 1 : 0), st0.cost[2] + Math.abs(sv - ctx.gen), st0.cost[3] + d];
+        const key = saR1(c);
+        const old = next.get(key);
+        if(!old || better(cost, old.cost)) next.set(key, {cost, picks: st0.picks.concat(sv)});
+      });
+    });
+    states = next;
+    if(!states.size) break;
+  }
+  if(states.size){
+    let best = null, bestKey = null;
+    states.forEach((v, k) => { if(!best || better(v.cost, best.cost)){ best = v; bestKey = k; } });
+    return {picks: best.picks, lastC: bestKey, stuck: false};
+  }
+  if(band < 0.2 - 1e-9) return {ask: true, nextBand: strict ? 0.1 : 0.2};
+  // запасной вариант: на каждом переходе S, дающий контраст ближе всего к цели
+  let prev = ctx.c0;
+  const picks = [];
   for(let i = 1; i < n; i++){
     const st = ctx.last !== null ? (prev - ctx.last) / (n - i) : ctx.step;
-    let r = tryStep(st);
-    if(r.d > tol){
-      if(corr === null) return {ask: true};
-      const r2 = tryStep(st + corr);
-      if(r2.d <= tol) r = r2;
-      else { stuck = true; if(r2.d < r.d) r = r2; }
-    }
-    picks.push(r.sv);
-    prev = saR1(r.c);
+    const target = prev - st;
+    let b = null;
+    ctx.sList.forEach(sv => {
+      const c = crOf(i, sv), d = Math.abs(c - target);
+      if(!b || d < b.d - 1e-9 || (Math.abs(d - b.d) <= 1e-9 && Math.abs(sv - ctx.gen) < Math.abs(b.sv - ctx.gen))) b = {sv, c, d};
+    });
+    picks.push(b.sv);
+    prev = saR1(b.c);
   }
-  return {picks, lastC: prev, stuck};
+  return {picks, lastC: prev, stuck: true};
 }
+const saBandTxt = (b, dir) => (dir < 0 ? '−' : dir > 0 ? '+' : '±') + String(b).replace('.', ',');
 function runSA(){
   if(!lastRows || lastRows.length < 2) return;
   const rows = lastRows;
@@ -1093,18 +1140,24 @@ function runSA(){
   const sList = [];
   for(let v = 10; v <= 99; v++) sList.push(v);
   if(!sList.includes(gen)) sList.push(gen);
-  saCtx = {rows, step, last, gen, sList, c0: saR1(contrastRef(rows[0].hex))};
-  const res = saSimulate(saCtx, null);
+  saCtx = {rows, step, last, gen, sList, c0: saR1(contrastRef(rows[0].hex)), nextBand: 0.1};
+  const res = saSimulate(saCtx, 0.05);
   if(res.ask){
-    saMessage('Шаг проходит не на всех переходах. Поправка на проблемных переходах:');
+    saMessage('Шаг проходит не на всех переходах. Допустить отклонение шага:');
     saButtons('ask');
     return;
   }
   saFinish(res);
 }
-function saChoose(corr){
+function saChoose(dir, band){
   if(!saCtx) return;
-  saFinish(saSimulate(saCtx, corr));
+  const res = saSimulate(saCtx, band, dir);
+  if(res.ask){
+    saMessage('Не выходит с ' + saBandTxt(band, dir) + '. Выберите другое отклонение:');
+    saButtons('ask');
+    return;
+  }
+  saFinish(res);
 }
 function saFinish(res){
   const f1 = v => v.toFixed(1);
