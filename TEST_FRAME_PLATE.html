@@ -575,7 +575,7 @@
           <div class="stage-title" id="stageTitle" contenteditable="true" spellcheck="false"></div>
         </div>
         <div class="stage-sub halo-text" id="stageSub"></div>
-        <div id="fsActionsWrap" style="display:none; position:absolute; top:14px; right:14px; z-index:20; flex-direction:column; align-items:flex-end; gap:57px;">
+        <div id="fsActionsWrap" style="display:none; position:absolute; top:14px; right:14px; z-index:20; flex-direction:column; align-items:flex-end; gap:28px;">
           <button id="closeFullscreenBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">✕ Свернуть</button>
           <button id="addToListFsBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">＋ Добавить</button>
         </div>
@@ -586,7 +586,10 @@
             <div class="fs-label halo-text">Шрифт</div>
             <div class="fs-panel" id="fgFsPanel">
               <select id="fgFsSelect"></select>
-              <div class="swatch-row" id="fgFsSwatches"></div>
+              <div class="fs-sw-wrap">
+                <div class="swatch-row" id="fgFsSwatches"></div>
+                <button type="button" id="fgFsBackBtn" style="position:absolute; right:0; bottom:0; width:44px; height:34px; box-sizing:border-box; border:1px solid #8a8a8a; border-radius:8px; background:var(--panel-bg); color:var(--ink); font-size:18px; line-height:1; padding:0; cursor:pointer;">⇄</button>
+              </div>
               <div class="rainbow-wrap" id="fgFsCustomWrap" style="display:none;"><input type="color" id="fgCustomColorFS"></div>
             </div>
           </div>
@@ -606,7 +609,10 @@
       </div>
       <div id="stageBar" style="display:flex; align-items:center; justify-content:space-between; margin:10px auto 0;">
         <div class="title-counter" id="titleCounter">0</div>
-        <button id="openFullscreenBtn" class="btn">⤢ Во весь экран</button>
+        <div style="display:flex; align-items:center; gap:30px;">
+          <button type="button" id="fgBackBtn" class="btn">⇄</button>
+          <button id="openFullscreenBtn" class="btn">⤢ Во весь экран</button>
+        </div>
       </div>
 
       <div class="controls">
@@ -618,8 +624,9 @@
             <div class="rainbow-wrap"><input type="color" id="fgCustomColor"></div>
             <span style="font-size:12px; color:var(--ink-dim);">или RGB</span>
             <div style="margin-left:auto; display:flex; align-items:center; gap:6px;">
-              <input type="checkbox" id="previewFontsCheck" style="width:18px; height:18px; flex-shrink:0;">
-              <label for="previewFontsCheck" style="font-size:12px; color:var(--ink-dim); white-space:nowrap;">Заменить на Preview</label>
+              <button type="button" class="btn" id="previewAddBtn" style="display:none; box-sizing:border-box; height:36px; padding:0 10px; font-size:18px; line-height:1; min-width:36px; margin-right:12px;">+</button>
+              <button type="button" class="btn" id="previewFontsCheck" style="flex-shrink:0; white-space:nowrap; box-sizing:border-box; height:36px; padding:0 14px; font-size:14px; line-height:1; font-weight:600; color:#fff; background:#1565c0; border-color:#1565c0;">Из PREVIEW</button>
+              <button type="button" class="btn" id="previewDelBtn" style="display:none; box-sizing:border-box; height:36px; padding:0 10px; font-size:18px; line-height:1; min-width:36px; margin-left:12px;">−</button>
               <input type="file" id="previewFontsInput" accept=".txt,text/plain" multiple style="display:none;">
             </div>
           </div>
@@ -1066,8 +1073,26 @@ function pickBgSwatch(idx){
   f.bgCustomHex = null;
   syncBgUI(); updateStage(); saveState();
 }
+const FG_BACK = new WeakMap();
+let FG_BACK_T = 0;
+function fgSnap(f){
+  return { fgFamily: f.fgFamily, fgIndex: f.fgIndex, fgCustomHex: f.fgCustomHex, fgCustomSet: f.fgCustomSet, fgPrev: f.fgPrev };
+}
+function fgRemember(f){ FG_BACK.set(f, fgSnap(f)); }
+function swapFgBack(){
+  const f = activeFrame();
+  const b = FG_BACK.get(f);
+  if (!b){ showToast("Нет предыдущего выбора"); return; }
+  const ok = !b.fgFamily || (b.fgPrev ? (PREVIEW.on && PREVIEW.data && PREVIEW.data[b.fgFamily]) : DATA.text[b.fgFamily]);
+  if (!ok){ showToast("Предыдущий выбор недоступен"); return; }
+  const cur = fgSnap(f);
+  Object.assign(f, b);
+  FG_BACK.set(f, cur);
+  syncFgUI(); updateStage(); saveState();
+}
 function pickFgSwatch(idx){
   const f = activeFrame();
+  fgRemember(f);
   f.fgIndex = idx;
   f.fgCustomHex = null;
   syncFgUI(); updateStage(); saveState();
@@ -1082,6 +1107,7 @@ function setBgFamily(name){
 function setFgFamily(name){
   const f = activeFrame();
   const fam = PREVIEW.on ? PREVIEW.data[name] : DATA.text[name];
+  fgRemember(f);
   f.fgFamily = name;
   f.fgPrev = !!PREVIEW.on;
   f.fgIndex = clampIndex(f.fgIndex, fam.list.length);
@@ -1098,6 +1124,8 @@ function setBgCustom(hex){
 }
 function setFgCustom(hex){
   const f = activeFrame();
+  if (Date.now() - FG_BACK_T > 1500) fgRemember(f);
+  FG_BACK_T = Date.now();
   f.fgCustomHex = hex.toUpperCase();
   f.fgCustomSet = true;
   document.getElementById("fgCustomColor").value = f.fgCustomHex;
@@ -1805,17 +1833,73 @@ buildSelects();
 /* ---------- Preview fonts (memory only, base untouched) ---------- */
 const previewChk = document.getElementById("previewFontsCheck");
 const previewInp = document.getElementById("previewFontsInput");
+const previewAddBtn = document.getElementById("previewAddBtn");
+const previewDelBtn = document.getElementById("previewDelBtn");
+function syncPreviewBtns(){
+  const d = PREVIEW.on ? "inline-block" : "none";
+  previewAddBtn.style.display = d;
+  previewDelBtn.style.display = d;
+  previewChk.textContent = PREVIEW.on ? "Из BASE" : "Из PREVIEW";
+  previewChk.style.background = previewChk.style.borderColor = PREVIEW.on ? "#c62828" : "#1565c0";
+}
 function turnOffPreview(){
   allFrames().forEach(freezeFg);
   PREVIEW.on = false; PREVIEW.data = null; PREVIEW.names = [];
-  previewChk.checked = false;
+  syncPreviewBtns();
   buildSelects(); syncFgUI(); updateStage(); saveState();
 }
-previewChk.addEventListener("click", e => {
-  if (PREVIEW.on){ turnOffPreview(); return; }
-  e.preventDefault();
+function sortPreviewNames(){
+  PREVIEW.names = Object.keys(PREVIEW.data).sort((a, b) => {
+    const da = PREVIEW.data[a], db = PREVIEW.data[b];
+    if (da.sortHue !== db.sortHue) return da.sortHue - db.sortHue;
+    if (da.num !== db.num) return da.num - db.num;
+    return NAME_COLLATOR.compare(a, b);
+  });
+}
+function previewHue(list){
+  const hs = [];
+  list.forEach(e => {
+    const {r, g, b} = hexToRgb("#" + e.split(":")[0]);
+    const R = r / 255, G = g / 255, B = b / 255;
+    const mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn;
+    if (d < 0.03) return;
+    let h;
+    if (mx === R) h = ((G - B) / d) % 6;
+    else if (mx === G) h = (B - R) / d + 2;
+    else h = (R - G) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+    hs.push(h);
+  });
+  if (!hs.length) return Infinity;
+  hs.sort((x, y) => x - y);
+  return Math.round(hs[Math.floor(hs.length / 2)]) % 360;
+}
+function openPreviewPicker(){
   previewInp.value = "";
   previewInp.click();
+}
+previewChk.addEventListener("click", async e => {
+  e.preventDefault();
+  if (PREVIEW.on){
+    turnOffPreview();
+    return;
+  }
+  openPreviewPicker();
+});
+previewAddBtn.addEventListener("click", openPreviewPicker);
+document.getElementById("fgFsBackBtn").addEventListener("click", swapFgBack);
+document.getElementById("fgBackBtn").addEventListener("click", swapFgBack);
+previewDelBtn.addEventListener("click", async () => {
+  if (!PREVIEW.on) return;
+  const f = activeFrame();
+  const name = (f.fgPrev && f.fgFamily && PREVIEW.data[f.fgFamily]) ? f.fgFamily : null;
+  if (!name){ showToast("Сначала выберите семейство"); return; }
+  if (!(await confirmBanner("Убрать «" + name + "» из теста?"))) return;
+  allFrames().forEach(fr => { if (fr.fgPrev && fr.fgFamily === name) freezeFg(fr); });
+  delete PREVIEW.data[name];
+  if (!Object.keys(PREVIEW.data).length){ turnOffPreview(); return; }
+  sortPreviewNames();
+  buildSelects(); syncFgUI(); updateStage(); saveState();
 });
 previewInp.addEventListener("change", async () => {
   const files = Array.from(previewInp.files || []);
@@ -1835,15 +1919,15 @@ previewInp.addEventListener("change", async () => {
     items.push({ name: (m2 ? m2[2] : base).trim(), num: m2 ? parseInt(m2[1], 10) : Infinity, list: list });
   }
   if (!items.length){ showToast("В файлах нет значений"); return; }
-  items.sort((a, b) => a.num === b.num ? NAME_COLLATOR.compare(a.name, b.name) : a.num - b.num);
-  PREVIEW.data = {}; PREVIEW.names = [];
+  const first = !PREVIEW.on;
+  if (first) PREVIEW.data = {};
   items.forEach(it => {
-    if (!PREVIEW.data[it.name]) PREVIEW.names.push(it.name);
-    PREVIEW.data[it.name] = { hue: null, params: "", list: it.list, preview: true };
+    PREVIEW.data[it.name] = { hue: null, params: "", list: it.list, preview: true, num: it.num, sortHue: previewHue(it.list) };
   });
+  sortPreviewNames();
   PREVIEW.on = true;
-  previewChk.checked = true;
-  if (DATA.bg["Gray"]){
+  syncPreviewBtns();
+  if (first && DATA.bg["Gray"]){
     allFrames().forEach(fr => {
       fr.bgFamily = "Gray";
       fr.bgIndex = clampIndex(3, DATA.bg["Gray"].list.length);
