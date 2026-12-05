@@ -47,6 +47,8 @@
   .row{display:flex; gap:10px; flex-wrap:wrap;}
   .s-btn{padding:7px 0; width:32px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; border-radius:8px; background:var(--accent); border-color:var(--accent); color:#fff;}
   .s-btn.on{box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--accent);}
+  .s-btn.hux{width:44px; background:#e5484d; border-color:#e5484d;}
+  .s-btn.hux.on{box-shadow:0 0 0 2px var(--panel), 0 0 0 4px #e5484d;}
   .split-lab{display:flex; gap:0;}
   .split-lab label{flex:1 1 0; min-width:0;}
   .split{display:flex;}
@@ -290,13 +292,9 @@
     <h2>Построенный ряд</h2>
     <div id="genOut"></div>
     <div id="refCheckRow" class="hint hidden" style="margin-top:10px; display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap;">
-      <div id="selBox" style="display:flex; align-items:center; gap:8px; margin-right:auto; flex-wrap:wrap;">
-        <span id="legacySel" class="hidden">
-          <button type="button" id="selBtn" style="padding:7px 10px;" onclick="selectStart()">Выбрать</button>
-          <button type="button" style="padding:7px 10px;" onclick="selectRebuild()">Перестроить</button>
-        </span>
+      <div id="selBox" style="display:flex; align-items:center; gap:16px; margin-right:auto; flex-wrap:wrap;">
         <span id="sTools" style="display:contents;">
-        <span style="display:flex; align-items:center; gap:8px; margin-right:16px;">
+        <span style="display:flex; align-items:center; gap:16px; margin-right:8px;">
         <button type="button" id="sBtn" class="s-btn" onclick="onSBtn()">S</button>
         <input type="number" id="sVal" class="hidden" oninput="onSValInput()" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
         </span>
@@ -304,7 +302,7 @@
         <button type="button" id="undoSBtn" style="padding:7px 10px;" onclick="undoS()" disabled>Отменить</button>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
         </span>
-        <button type="button" id="toPreviewBtn" style="padding:7px 10px; margin-left:16px;" onclick="sendToPreview()" disabled>В Preview</button>
+        <button type="button" id="toPreviewBtn" style="padding:7px 10px; margin-left:8px;" onclick="sendToPreview()" disabled>В Preview</button>
       </div>
       <div id="plateBox" style="display:flex; align-items:center; gap:8px;">
         <label style="display:flex; align-items:center; gap:6px; color:var(--ink); margin:6px 0; white-space:nowrap;">
@@ -319,6 +317,12 @@
         </label>
         <input type="number" id="fontIdx" value="1" min="1" step="1" style="width:56px;" oninput="onPlateChange()" onchange="normalizeFontIdx()">
       </div>
+    </div>
+    <div id="huxRow" class="hidden" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line); display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+      <button type="button" id="huxBtn" class="s-btn hux" onclick="onHuxBtn()">Hux</button>
+      <input type="text" id="huxCount" readonly tabindex="-1" style="width:40px; height:40px; padding:0; text-align:center;">
+      <button type="button" id="huxBuildBtn" class="primary" style="padding:7px 10px;" onclick="huxAssemble()">Собрать</button>
+      <button type="button" id="huxResetBtn" style="padding:7px 10px;" onclick="huxReset()">Сброс</button>
     </div>
   </div>
   <div style="display:flex; justify-content:flex-end; margin-top:10px;">
@@ -721,16 +725,18 @@ function buildTable(){
     step = Number((delta / (count - 1)).toFixed(2));
     autoWrite('genStep', step);
   }
-  if(isNaN(step)){ showToast('Проверьте Шаг.'); return; }
+  if(isNaN(step)){ showToast('Выберите шаг, или End L=, или End C*'); return; }
   const rows = buildRows(hue, start, step, count, maxVal, sat);
 
-  if(!rebuilt && lastRowsOriginal && computeSignature(hue, maxVal, rows, sat) === computeSignature(lastHue, lastMaxVal, lastRowsOriginal, lastSat)){
+  if(lastRowsOriginal && computeSignature(hue, maxVal, rows, sat) === computeSignature(lastHue, lastMaxVal, lastRowsOriginal, lastSat)){
     if(returned) returned.dirty = false;
     showToast('Уже создано.');
     return;
   }
 
-  selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
+  selMode = false; selChecked.clear(); updateSelUI();
+  huxClear();
+  huxElig = mode === 'fonts' && count > HUX_DEFAULT_COUNT;
   lastRowsOriginal = rows;
   lastRows = rows;
   sUndo = [];
@@ -899,9 +905,8 @@ function onRefFontChange(final){
   onPlateChange();
 }
 
-/* ---------- Ручной выбор позиций (Fonts): Выбрать / Перестроить / Отменить ---------- */
+/* ---------- Точечная правка S ---------- */
 let selMode = false;
-let rebuilt = false;
 const selChecked = new Set();
 let sUndo = [];
 function saRefAvailable(){
@@ -909,10 +914,11 @@ function saRefAvailable(){
 }
 function updateSAUI(){
   const b = document.getElementById('saBtn');
-  if(b) b.disabled = !lastRows || lastRows.length < 2 || !saRefAvailable() || (!!returned && !returned.open);
+  if(b) b.disabled = !lastRows || lastRows.length < 2 || !saRefAvailable() || (!!returned && !returned.open) || sLocked();
 }
 function updateSUndoUI(){
   updateSAUI();
+  updateHuxUI();
   if(returned && !returned.open) return;
   const u = document.getElementById('undoSBtn'), r = document.getElementById('resetSBtn'), p = document.getElementById('toPreviewBtn');
   const anyOv = !!lastRows && lastRows.some(x => x.sOv !== undefined);
@@ -935,8 +941,6 @@ function undoS(){
   rerenderTable();
 }
 function updateSelUI(){
-  const b = document.getElementById('selBtn');
-  if(b) b.classList.toggle('primary', selMode);
   const c = document.getElementById('sBtn');
   if(c){
     c.classList.toggle('on', selMode);
@@ -976,15 +980,89 @@ function reapplyOv(oldRows, newRows, hue, maxVal){
     return nr;
   });
 }
+/* ---------- Hux: выбор конкретных значений в ряду без шага ---------- */
+const HUX_DEFAULT_COUNT = 8; // «Кол-во позиций» по умолчанию (Fonts)
+let huxElig = false;   // позиций построено больше, чем по умолчанию
+let huxBuilt = false;  // «Собрать» выполнен: в таблице только выбранные значения
+let huxMode = false;   // идёт выбор значений
+let huxFull = null;    // {rows, step} — полный ряд до «Собрать»
+const huxChecked = new Set();
+function huxCopy(rows){ return rows.map(r => ({...r})); }
+function huxClear(){
+  huxElig = false; huxBuilt = false; huxMode = false; huxFull = null; huxChecked.clear();
+}
+function sLocked(){ return huxElig && !huxBuilt; }
+function updateHuxUI(){
+  const g = id => document.getElementById(id);
+  const row = g('huxRow');
+  if(!row) return;
+  const on = huxElig && !!lastRows;
+  const inactive = !!returned && !returned.open;
+  row.classList.toggle('hidden', !on);
+  g('huxBtn').classList.toggle('on', huxMode);
+  g('huxCount').value = huxChecked.size;
+  g('huxBtn').disabled = !on || huxBuilt || inactive;
+  g('huxBuildBtn').disabled = !on || huxBuilt || inactive;
+  g('huxResetBtn').disabled = !on || inactive;
+  const sb = g('sBtn');
+  if(on && !huxBuilt){
+    sb.disabled = true; sb.dataset.hl = '1';
+  } else if(sb.dataset.hl){
+    delete sb.dataset.hl; sb.disabled = false;
+  }
+}
+function onHuxBtn(){
+  if(!huxElig || huxBuilt || !lastRows) return;
+  huxMode = !huxMode;
+  updateHuxUI(); rerenderTable();
+}
+function toggleHux(i){
+  if(!huxMode || huxBuilt || !lastRows) return;
+  if(huxChecked.has(i)) huxChecked.delete(i); else huxChecked.add(i);
+  rerenderTable();
+}
+function huxAssemble(){
+  if(!huxElig || huxBuilt || !lastRows) return;
+  const n = huxChecked.size;
+  if(!n){ showToast('Отметьте хотя бы одну позицию.'); return; }
+  huxFull = {rows: huxCopy(lastRows), step: lastStep};
+  lastRows = lastRows.filter((r, i) => huxChecked.has(i)).map(r => ({...r}));
+  lastRowsOriginal = huxCopy(lastRows);
+  lastStep = null; lastStepOriginal = null;
+  huxBuilt = true; huxMode = false;
+  sUndo = [];
+  rerenderTable();
+}
+function huxReset(){
+  if(!huxElig || !lastRows) return;
+  if(huxBuilt){
+    if(sUndo.length || lastRows.some(r => r.sOv !== undefined)){ showToast('Сначала сбросьте правки S.'); return; }
+    lastRows = huxCopy(huxFull.rows);
+    lastRowsOriginal = huxCopy(huxFull.rows);
+    lastStep = huxFull.step; lastStepOriginal = huxFull.step;
+    huxFull = null; huxBuilt = false;
+    if(huxChecked.size) huxMode = true;
+    rerenderTable();
+  }
+}
+// Для сохранения вместе с рядом: полный ряд до «Собрать» (только если «Собрать» выполнен)
+function huxSaveObj(){
+  return huxBuilt && huxFull ? {rows: huxCopy(huxFull.rows), step: huxFull.step} : undefined;
+}
+// Восстановление состояния Hux у ряда, возвращённого на первый экран
+function huxRestoreFrom(h, rows){
+  huxClear();
+  if(!h || !Array.isArray(h.rows)) return;
+  if(!rows.every(r => h.rows.some(x => x.L === r.L))) return; // ряд изменён на втором экране — Hux не применим
+  huxElig = true; huxBuilt = true;
+  huxFull = {rows: huxCopy(h.rows), step: h.step};
+  rows.forEach(r => huxChecked.add(h.rows.findIndex(x => x.L === r.L)));
+}
 function rerenderTable(){
   if(lastRows) renderTable(lastHue, lastMaxVal, lastRows, lastSat, lastStep);
 }
 function exitSel(){
   selMode = false; selChecked.clear(); updateSelUI(); rerenderTable();
-}
-function selectStart(){
-  if(!lastRows || selMode) return;
-  selMode = true; selChecked.clear(); updateSelUI(); rerenderTable();
 }
 let selUndoDone = false;
 function toggleSel(i, el){
@@ -1192,32 +1270,12 @@ function applySA(picks){
   document.getElementById('sVal').value = '';
   rerenderTable();
 }
-const REBUILD_ENABLED = false; // функция «Перестроить» заблокирована (код сохранён)
-function selectRebuild(){
-  if(!REBUILD_ENABLED) return;
-  if(!lastRows) return;
-  if(!selMode){ showToast('Сначала нажмите «Выбрать».'); return; }
-  const n = selChecked.size;
-  if(!n){ showToast('Отметьте хотя бы одну позицию.'); return; }
-  const want = parseInt(document.getElementById('genCount').value);
-  lastRows = lastRows.filter((r, i) => selChecked.has(i)).map(r => ({...r}));
-  lastStep = null;
-  rebuilt = true;
-  delete autoFill.genStep;
-  document.getElementById('genStep').value = '';
-  selMode = false; selChecked.clear(); updateSelUI();
-  rerenderTable();
-  if(!isNaN(want) && n !== want) showToast('Отмечено ' + n + ', а «Кол-во позиций» = ' + want + '.');
-}
 function selectCancel(){
   if(!lastRows || !lastRowsOriginal) return;
   sUndo = [];
   selMode = false; selChecked.clear(); updateSelUI();
   lastRows = lastRowsOriginal.map(r => ({...r}));
   lastStep = lastStepOriginal;
-  rebuilt = false;
-  delete autoFill.genStep;
-  document.getElementById('genStep').value = (lastStepOriginal === null || lastStepOriginal === undefined) ? '' : lastStepOriginal;
   rerenderTable();
 }
 
@@ -1246,7 +1304,7 @@ function clearFieldsOnly(){
 function cancelBuild(){
   if(returned) return;
   pvEdit = null;
-  selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
+  selMode = false; selChecked.clear(); updateSelUI(); huxClear();
   sUndo = []; lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
   document.getElementById('genOut').innerHTML = '';
@@ -1264,6 +1322,8 @@ function renderTable(hue, maxVal, rows, sat, step){
   rows.forEach((r, i) => {
     const sw = selMode
       ? `<span class="swatch sel${selChecked.has(i) ? ' on' : ''}" style="background:#${r.hex}" onclick="toggleSel(${i}, this)"></span>`
+      : huxMode
+      ? `<span class="swatch sel${huxChecked.has(i) ? ' on' : ''}" style="background:#${r.hex}" onclick="toggleHux(${i})"></span>`
       : `<span class="swatch" style="background:#${r.hex}"></span>`;
     html += `<tr><td>${i+1}</td>` + (anyS ? `<td class="sv">${r.sOv !== undefined ? 'S' + r.sOv : ''}</td>` : '') + `<td>${sw}</td><td>${r.hex}</td><td>${r.L}</td><td>${r.real.toFixed(1)}</td><td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
   });
@@ -1799,7 +1859,7 @@ async function addSet(){
   }
   const newId = nextId++;
   lastWorkedSetId = newId;
-  insertSetSorted({id: newId, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows: lastRows, selected:false, sig, name: tail ? fin : nm0, nameTail: tail || undefined, isNew:true});
+  insertSetSorted({id: newId, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows: lastRows, hux: huxSaveObj(), selected:false, sig, name: tail ? fin : nm0, nameTail: tail || undefined, isNew:true});
   saveSets();
   renderSets();
   clearFirstScreen();
@@ -2285,6 +2345,7 @@ function captureFirstScreen(){
     rowHidden: g('refCheckRow').classList.contains('hidden'),
     genOut: g('genOut').innerHTML, addDis: g('addBtn').disabled,
     lastRows, lastRowsOriginal, lastHue, lastMaxVal, lastSat, lastStep, lastStepOriginal, lastFontIdx, lastPlateIdx, builtKey, sUndo: sUndo.slice(), pvEdit,
+    hux: {elig: huxElig, built: huxBuilt, checked: [...huxChecked], full: huxFull ? {rows: huxCopy(huxFull.rows), step: huxFull.step} : null},
     autoFill: JSON.parse(JSON.stringify(autoFill))
   };
 }
@@ -2298,7 +2359,10 @@ function restoreFirstScreen(pre){
   lastHue = pre.lastHue; lastMaxVal = pre.lastMaxVal; lastSat = pre.lastSat;
   lastStep = pre.lastStep; lastStepOriginal = pre.lastStepOriginal;
   lastFontIdx = pre.lastFontIdx; lastPlateIdx = pre.lastPlateIdx;
-  builtKey = pre.builtKey; pvEdit = pre.pvEdit || null; updateBuildBtn();
+  builtKey = pre.builtKey; pvEdit = pre.pvEdit || null;
+  huxClear();
+  if(pre.hux){ huxElig = pre.hux.elig; huxBuilt = pre.hux.built; (pre.hux.checked || []).forEach(i => huxChecked.add(i)); huxFull = pre.hux.full ? {rows: huxCopy(pre.hux.full.rows), step: pre.hux.full.step} : null; }
+  updateBuildBtn();
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
   Object.assign(autoFill, pre.autoFill);
 }
@@ -2332,7 +2396,8 @@ function populateFromSet(s){
   lastRowsOriginal = s.rows.map(r => r.sOv === undefined ? {...r} : rowWithSat(s.hue, r.L, s.sat, s.maxVal));
   lastHue = s.hue; lastMaxVal = s.maxVal; lastSat = s.sat;
   lastStep = s.step; lastStepOriginal = s.step;
-  selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
+  selMode = false; selChecked.clear(); updateSelUI();
+  huxRestoreFrom(s.hux, s.rows);
   builtKey = paramsKey();
   resetFontIdxToDefault();
   resetPlateIdxToDefault();
@@ -2378,6 +2443,7 @@ function returnToFirst(id){
   const s = sets.find(x => x.id === id);
   if(!s) return;
   if(selMode) exitSel();
+  if(huxMode){ huxMode = false; huxChecked.clear(); rerenderTable(); }
   returned = {id, pre: captureFirstScreen(), open: false, dirty: false, locked: false};
   pvEdit = null; lastWorkedSetId = id;
   document.getElementById('resultScreen').classList.add('hidden');
@@ -2471,7 +2537,7 @@ async function commitReturn(m){
     if(!returned || !sets.includes(s)) return;
   }
   const base = {
-    hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows, selected: false,
+    hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows, hux: huxSaveObj(), selected: false,
     sig, name, nameTail, editedStartC: flagStart, editedEndC: flagEnd
   };
   if(m === 'replace'){
@@ -2490,6 +2556,7 @@ async function commitReturn(m){
 }
 
 document.getElementById('selectScreen').addEventListener('input', e => {
+  if(huxChecked.size && ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat'].includes(e.target.id)){ huxChecked.clear(); rerenderTable(); }
   if(e.target.id === 'genEndL') document.getElementById('genEndC').value = '';
   if(e.target.id === 'genEndC') document.getElementById('genEndL').value = '';
   if(returned && returned.open){
@@ -2568,7 +2635,7 @@ function loadPreview(){
 function clearFirstScreen(){
   const g = id => document.getElementById(id);
   pvEdit = null;
-  selMode = false; selChecked.clear(); rebuilt = false; sUndo = [];
+  selMode = false; selChecked.clear(); sUndo = []; huxClear();
   lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
@@ -2593,6 +2660,7 @@ function pvSnap(){
   return {
     vals, fontChk: g('fontChk').checked,
     lastRowsOriginal: lastRowsOriginal.map(r => ({...r})), lastStepOriginal,
+    hux: {elig: huxElig, built: huxBuilt, checked: [...huxChecked], full: huxFull ? {rows: huxCopy(huxFull.rows), step: huxFull.step} : null},
     sUndo: sUndo.map(a => a.map(r => ({...r}))),
     lastFontIdx, lastPlateIdx, autoFill: JSON.parse(JSON.stringify(autoFill))
   };
@@ -2620,6 +2688,7 @@ async function sendToPreview(){
   if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
   const fromReturn = !!returned;
   if(selMode){ selMode = false; selChecked.clear(); updateSelUI(); }
+  if(huxMode){ huxMode = false; huxChecked.clear(); rerenderTable(); }
   const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
   const edit = (!fromReturn && pvEdit) ? (previewItems.find(x => x.id === pvEdit.id && !x.guest) || null) : null;
   const existing = previewItems.find(x => !x.guest && x.sig === sig) || null;
@@ -2836,7 +2905,9 @@ function pvReturn(id){
   lastStep = s.step; lastStepOriginal = sn.lastStepOriginal;
   sUndo = (sn.sUndo || []).map(a => a.map(r => ({...r})));
   lastFontIdx = sn.lastFontIdx; lastPlateIdx = sn.lastPlateIdx;
-  selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
+  selMode = false; selChecked.clear(); updateSelUI();
+  huxClear();
+  if(sn.hux){ huxElig = sn.hux.elig; huxBuilt = sn.hux.built; (sn.hux.checked || []).forEach(i => huxChecked.add(i)); huxFull = sn.hux.full ? {rows: huxCopy(sn.hux.full.rows), step: sn.hux.full.step} : null; }
   g('refCheckRow').classList.remove('hidden');
   builtKey = paramsKey();
   pvEdit = {id: s.id};
@@ -3078,6 +3149,7 @@ function cancelImport(){
   g('genOut').innerHTML = '';
   g('addBtn').disabled = true;
   g('refCheckRow').classList.add('hidden');
+  huxClear(); updateHuxUI();
   setImportApplied(false);
 }
 function askDeleteImport(){
@@ -3324,7 +3396,7 @@ function setMode(m){
   renderImports();
   sUndo = []; lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
-  selMode = false; selChecked.clear(); rebuilt = false; updateSelUI();
+  selMode = false; selChecked.clear(); updateSelUI(); huxClear();
   document.getElementById('genOut').innerHTML = '';
   document.getElementById('addBtn').disabled = true;
   document.getElementById('refCheckRow').classList.add('hidden');
