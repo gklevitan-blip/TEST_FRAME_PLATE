@@ -190,6 +190,10 @@
   .name-row .hueInput{flex:0 0 72px;}
   .name-row .nameInput{flex:1;}
 
+  .box-row{display:flex; gap:8px; align-items:center; margin-bottom:15px;}
+  .box-row .box-in{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left;}
+  .box-row .box-go{width:48px; flex:none; padding:9px 0; font-size:20px; line-height:1;}
+  .box-row .box-del{width:44px; flex:none; padding:9px 0; font-size:18px; line-height:1;}
   .toast{
     position:fixed; left:50%; top:24px; transform:translateX(-50%) translateY(-10px);
     background:#2a2d33; color:var(--ink); border:1px solid var(--line); border-radius:8px;
@@ -304,8 +308,14 @@
       </div>
     </div>
 
-    <div class="seg single">
-      <button type="button" id="modeSubs" onclick="setMode('subs')">Subtitles</button>
+    <div id="boxWrap" style="margin-top:14px;">
+      <div id="boxList"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <button type="button" id="boxCreateBtn" style="flex:0 0 auto;" onclick="openBoxName()">Создать бокс</button>
+        <div class="seg single" style="margin-top:0; width:calc(50% - 4px);">
+          <button type="button" id="modeSubs" onclick="setMode('subs')">Subtitles</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -560,6 +570,30 @@
   <div id="previewContainer" style="margin-top:38px;"></div>
 </div>
 <button type="button" id="pvFloatClose" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0; font-size:28px;" onclick="closePreview()">✕</button>
+
+<div class="screen hidden" id="boxScreen">
+  <div class="topbar">
+    <div class="left-actions">
+      <button type="button" class="sq-close" onclick="closeBox()">✕</button>
+      <span id="bxTitle" style="align-self:center; color:var(--dim); font-size:13px; font-weight:600;"></span>
+    </div>
+    <div class="right-actions">
+      <button onclick="boxDownloadTxt()">Создать txt</button>
+    </div>
+  </div>
+  <div id="boxContainer" style="margin-top:38px;"></div>
+</div>
+<button type="button" id="bxFloatClose" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0; font-size:28px;" onclick="closeBox()">✕</button>
+
+<div id="boxNameModal" class="modal-overlay hidden">
+  <div class="modal-box" style="max-width:340px;">
+    <input type="text" id="boxNameInput" autocomplete="off" placeholder="Название бокса" style="width:100%; margin-bottom:12px;" onkeydown="if(event.key==='Enter') submitBoxName()">
+    <div class="btn-row" style="justify-content:space-between;">
+      <button onclick="closeBoxName()">Отмена</button>
+      <button class="primary" onclick="submitBoxName()">Создать</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" class="toast"></div>
 
@@ -2347,6 +2381,7 @@ function updateSelectAllBtn(){
 }
 let pendingDeleteId = null;
 let pendingPvDelete = null;
+let pendingBoxDelete = null;
 function deleteOne(id){
   if(hasUnsavedEdit() && editSession.id !== id){
     showToast('Есть несохранённые изменения — нажмите OK или снимите галку.');
@@ -2363,12 +2398,15 @@ function deleteOne(id){
 function closeDeleteConfirm(){
   pendingDeleteId = null;
   pendingPvDelete = null;
+  pendingBoxDelete = null;
   document.getElementById('deleteConfirmModal').classList.add('hidden');
 }
 function confirmDeleteOne(){
   const id = pendingDeleteId;
   const pid = pendingPvDelete;
+  const bd = pendingBoxDelete;
   closeDeleteConfirm();
+  if(bd){ boxConfirmDelete(bd); return; }
   if(pid !== null){
     previewItems = previewItems.filter(x => x.id !== pid);
     pvExpanded.delete(pid); delete pvStripCr[pid];
@@ -3221,6 +3259,170 @@ function pvDownloadTxt(){
   }).catch(e => { showToast('Ошибка при создании архива.'); });
 }
 
+/* ---------- Боксы ---------- */
+const BOX_KEY = 'generator_obojm_boxes_v1';
+let boxes = [];
+let boxNextId = 1;
+let boxOpenId = null;
+function saveBoxes(){
+  try{ localStorage.setItem(BOX_KEY, JSON.stringify({boxes, nextId: boxNextId})); }catch(e){}
+}
+function loadBoxes(){
+  boxes = []; boxNextId = 1;
+  try{
+    const d = JSON.parse(localStorage.getItem(BOX_KEY));
+    if(d && Array.isArray(d.boxes)){
+      boxes = d.boxes;
+      boxNextId = d.nextId || (boxes.reduce((m, b) => Math.max(m, b.id), 0) + 1);
+    }
+  }catch(e){}
+}
+function renderBoxes(){
+  const c = document.getElementById('boxList');
+  if(!c) return;
+  c.innerHTML = boxes.map(b => `
+    <div class="box-row">
+      <button type="button" class="box-in" onclick="boxAdd(${b.id})">в ${escHtml(b.name)}</button>
+      <button type="button" class="box-go" onclick="openBox(${b.id})">→</button>
+      <button type="button" class="box-del" onclick="boxAskDelete(${b.id})">✕</button>
+    </div>`).join('');
+}
+function openBoxName(){
+  const i = document.getElementById('boxNameInput');
+  i.value = '';
+  document.getElementById('boxNameModal').classList.remove('hidden');
+  setTimeout(() => { try{ i.focus(); }catch(e){} }, 0);
+}
+function closeBoxName(){ document.getElementById('boxNameModal').classList.add('hidden'); }
+function submitBoxName(){
+  const nm = document.getElementById('boxNameInput').value.trim();
+  if(!nm){ showToast('Введите название бокса.'); return; }
+  if(boxes.some(b => b.name.toLowerCase() === nm.toLowerCase())){ showToast('Бокс с таким названием уже есть.'); return; }
+  boxes.push({id: boxNextId++, name: nm, items: [], nextItemId: 1});
+  saveBoxes();
+  renderBoxes();
+  closeBoxName();
+}
+function boxAdd(id){
+  const b = boxes.find(x => x.id === id);
+  if(!b) return;
+  if(!lastRows){ showToast('Сначала постройте ряд.'); return; }
+  const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
+  if(b.items.some(x => x.sig === sig)){ showToast('Такой ряд уже есть в боксе.'); return; }
+  const nm0 = getNameForHue(lastHue);
+  const eff = (nm0 || fallbackName(lastHue)).trim();
+  const taken = n => b.items.some(x => x.name.toLowerCase() === n.toLowerCase());
+  let fin = eff, k = 1;
+  while(taken(fin)) fin = withExtra(eff, k++);
+  b.items.push({
+    id: b.nextItemId++, name: fin, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
+    rows: lastRows.map(r => ({...r})), sig
+  });
+  boxSortItems(b);
+  saveBoxes();
+  showToast('В бокс «' + b.name + '»: ' + fin);
+}
+function boxAskDelete(id){
+  const b = boxes.find(x => x.id === id);
+  if(!b) return;
+  pendingDeleteId = null; pendingPvDelete = null;
+  pendingBoxDelete = {box: id, item: null};
+  document.getElementById('deleteConfirmText').textContent = `Удалить бокс «${b.name}»?`;
+  document.getElementById('deleteConfirmModal').classList.remove('hidden');
+}
+function boxAskDeleteItem(itemId){
+  const b = boxes.find(x => x.id === boxOpenId);
+  const it = b && b.items.find(x => x.id === itemId);
+  if(!it) return;
+  pendingDeleteId = null; pendingPvDelete = null;
+  pendingBoxDelete = {box: b.id, item: itemId};
+  document.getElementById('deleteConfirmText').textContent = `Удалить семейство ${it.name}?`;
+  document.getElementById('deleteConfirmModal').classList.remove('hidden');
+}
+function boxConfirmDelete(bd){
+  if(bd.item === null){
+    boxes = boxes.filter(x => x.id !== bd.box);
+    if(boxOpenId === bd.box) closeBox();
+    saveBoxes(); renderBoxes();
+    return;
+  }
+  const b = boxes.find(x => x.id === bd.box);
+  if(!b) return;
+  b.items = b.items.filter(x => x.id !== bd.item);
+  saveBoxes();
+  renderBox();
+}
+function openBox(id){
+  const b = boxes.find(x => x.id === id);
+  if(!b) return;
+  if(returned){ showToast('Сначала завершите возврат.'); return; }
+  boxOpenId = id;
+  document.getElementById('selectScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.add('hidden');
+  document.getElementById('previewScreen').classList.add('hidden');
+  document.getElementById('pvFloatClose').classList.add('hidden');
+  document.getElementById('boxScreen').classList.remove('hidden');
+  document.getElementById('bxFloatClose').classList.remove('hidden');
+  renderBox();
+  window.scrollTo(0, 0);
+}
+function closeBox(){
+  boxOpenId = null;
+  document.getElementById('boxScreen').classList.add('hidden');
+  document.getElementById('bxFloatClose').classList.add('hidden');
+  document.getElementById('selectScreen').classList.remove('hidden');
+  updateBuildBtn();
+  window.scrollTo(0, 0);
+}
+function boxSortItems(b){
+  const h = x => isNaN(x.hue) ? 9999 : Number(x.hue);
+  b.items.sort((x, y) => (h(x) - h(y)) || (x.id - y.id));
+}
+function renderBox(){
+  const b = boxes.find(x => x.id === boxOpenId);
+  const c = document.getElementById('boxContainer');
+  if(!b){ c.innerHTML = ''; return; }
+  document.getElementById('bxTitle').textContent = b.name;
+  boxSortItems(b);
+  c.innerHTML = b.items.map(s => {
+    const header = '<b>' + escHtml(s.name) + '</b> — ' + summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
+    const strip = s.rows.map(r => `<div style="background:#${r.hex}"></div>`).join('');
+    return `
+      <div class="set-block">
+        <div class="set-header">
+          <span class="set-header-text">${header}</span>
+          <button class="del-x" onclick="boxAskDeleteItem(${s.id})">✕</button>
+        </div>
+        <div class="strip" style="cursor:default;">${strip}</div>
+      </div>`;
+  }).join('');
+}
+function boxDownloadTxt(){
+  const b = boxes.find(x => x.id === boxOpenId);
+  if(!b) return;
+  if(!b.items.length){ showToast('В боксе нет семейств.'); return; }
+  const ordered = b.items.map((s, i) => ({s, i})).sort((x, y) => {
+    const ha = isNaN(x.s.hue) ? 9999 : Number(x.s.hue), hb = isNaN(y.s.hue) ? 9999 : Number(y.s.hue);
+    return (ha - hb) || (x.i - y.i);
+  }).map(o => o.s);
+  const clean = t => String(t).replace(/[\\\/:*?"<>|]/g, '_');
+  const files = ordered.map((s, k) => ({name: (k + 1) + '_' + clean(s.name) + '.txt', text: rowsToText(s.rows)}));
+  if(files.length === 1){ triggerDownload(files[0].name, files[0].text); return; }
+  if(typeof JSZip === 'undefined'){
+    files.forEach(f => triggerDownload(f.name, f.text));
+    return;
+  }
+  const zip = new JSZip();
+  files.forEach(f => zip.file(f.name, f.text));
+  zip.generateAsync({type: 'blob'}).then(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = clean(b.name) + '.zip';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }).catch(e => { showToast('Ошибка при создании архива.'); });
+}
+
 /* ---------- Lab / C* (для «системного соответствия», см. переписку) ---------- */
 const LAB_Xn=0.95047, LAB_Yn=1.0, LAB_Zn=1.08883;
 function rgbToXyz(r,g,b){
@@ -3645,6 +3847,8 @@ function setMode(m){
   updateBuildBtn();
 }
 
+loadBoxes();
+renderBoxes();
 loadPreview();
 loadSets();
 loadImports();
