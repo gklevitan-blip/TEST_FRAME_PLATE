@@ -546,6 +546,29 @@
   .op-list div:active { background: rgba(255,255,255,0.12); }
   .chg-banner { background: #c62828; color: #fff; font-size: 11px; line-height: 1.3; padding: 6px 8px; border-radius: 6px; margin-bottom: 12px; display: none; }
   .fam-mark { margin-left: 10px; font-size: 13px; font-weight: 600; color: #ff8a8a; }
+
+  /* ---------- compare blocks (fullscreen) ---------- */
+  .blk-sq { position:absolute; right:0; bottom:0; display:flex; align-items:center; justify-content:center; width:34px; height:34px;
+    padding:0; border:1px solid #8a8a8a; border-radius:8px; font-size:22px; font-weight:700; line-height:1; cursor:pointer;
+    box-sizing:border-box; background-clip:padding-box; }
+  .blk-sq.hidden { display:none; }
+  .cmp-row { display:none; position:absolute; top:100%; left:248px; margin-top:8px; z-index:30; gap:16px; align-items:flex-start; }
+  #fgFsPanel.open ~ .cmp-row.multi { display:flex; }
+  .cmp-blk { position:relative; width:232px; flex-shrink:0; box-sizing:border-box; background:rgba(12,12,12,0.94);
+    border:1px solid rgba(255,255,255,0.2); border-radius:10px; padding:10px; }
+  .cmp-blk.picking { opacity:0; pointer-events:none; }
+  .cmp-blk select { width:100%; background:var(--panel-bg); color:var(--ink); border:1px solid var(--panel-line);
+    border-radius:8px; padding:8px 10px; font-size:14px; }
+  .cmp-sw-wrap { position:relative; width:210px; min-height:78px; margin-top:10px; }
+  .cmp-blk .swatch-row { width:210px; }
+  .cmp-blk .mini { border:1px solid #8a8a8a; background-clip:padding-box; }
+  .cmp-blk .rainbow-wrap { margin-top:10px; }
+  .cmp-blk.on-plate, #fgFsPanel.on-plate { border-color:#ffffff; box-shadow:0 0 0 1px #ffffff; }
+  .blk-arr { display:none; width:44px; height:34px; flex-shrink:0; margin-top:10px; padding:0; box-sizing:border-box;
+    border:1px solid #8a8a8a; border-radius:8px; background:var(--panel-bg); color:var(--ink); cursor:pointer;
+    align-items:center; justify-content:center; }
+  .blk-arr:active { opacity:0.7; }
+  .blk-arr svg { width:30px; height:14px; display:block; }
 </style>
 </head>
 <body>
@@ -588,10 +611,11 @@
               <select id="fgFsSelect"></select>
               <div class="fs-sw-wrap">
                 <div class="swatch-row" id="fgFsSwatches"></div>
-                <button type="button" id="fgFsBackBtn" style="position:absolute; right:0; bottom:0; width:44px; height:34px; box-sizing:border-box; border:1px solid #8a8a8a; border-radius:8px; background:var(--panel-bg); color:var(--ink); font-size:18px; line-height:1; padding:0; cursor:pointer;">⇄</button>
+                <button type="button" class="blk-sq" id="blkSq0"></button>
               </div>
               <div class="rainbow-wrap" id="fgFsCustomWrap" style="display:none;"><input type="color" id="fgCustomColorFS"></div>
             </div>
+            <div class="cmp-row" id="cmpRow"></div>
           </div>
           <div class="fs-item">
             <button class="fs-rect" id="bgFsRect" type="button"></button>
@@ -739,6 +763,7 @@ const DATA = {
 const BUILD = {"id":"bmx0ur21k","date":"28.11.2026"};
 const FILE_DATA = JSON.parse(JSON.stringify(DATA));
 const PREVIEW = { on: false, data: null, names: [] };
+const BLK = { snaps: [null], cur: 0, main: null, cmp: [], arrows: [], ready: false };
 function fgFam(f){
   return (f.fgPrev && PREVIEW.on && PREVIEW.data && PREVIEW.data[f.fgFamily]) || DATA.text[f.fgFamily];
 }
@@ -1172,16 +1197,11 @@ function syncBgUI(){
 function syncFgUI(){
   const f = activeFrame();
   const fgSelEl = document.getElementById("fgFamilySelect");
-  const fgFsSelEl = document.getElementById("fgFsSelect");
   const fgSelVal = PREVIEW.on ? (f.fgPrev && f.fgFamily ? f.fgFamily : "") : (f.fgFamily || "");
   if (fgSelEl) fgSelEl.value = fgSelVal;
-  if (fgFsSelEl) fgFsSelEl.value = fgCustomShown(f) ? "__custom__" : fgSelVal;
   refreshFgSwatches();
-  refreshFgFsSwatches();
-  document.getElementById("fgFsCustomWrap").style.display = fgCustomShown(f) ? "block" : "none";
-  document.getElementById("fgFsRect").style.background = currentFgHex();
   document.getElementById("fgCustomColor").value = currentFgHex();
-  document.getElementById("fgCustomColorFS").value = currentFgHex();
+  renderBlocks();
 }
 
 function hexHls(hex){
@@ -1809,6 +1829,138 @@ document.getElementById("deleteMarkedBtn").addEventListener("click", () => {
   syncBgUI(); syncFgUI(); updateStage(); saveState();
 });
 
+/* ---------- compare blocks on the fullscreen screen (main block + up to 2 copies side by side) ---------- */
+function blkHex(s){
+  if (s.fgCustomHex) return s.fgCustomHex;
+  const fam = s.fgFamily ? fgFam(s) : null;
+  if (!fam) return "#FFFFFF";
+  return hexOf(fam.list[clampIndex(s.fgIndex, fam.list.length)]);
+}
+function blkSnap(k){ return k === BLK.cur ? fgSnap(activeFrame()) : BLK.snaps[k]; }
+function blkMark(){
+  const multi = BLK.snaps.length > 1;
+  document.getElementById("fgFsPanel").classList.toggle("on-plate", multi && BLK.cur === 0);
+  BLK.cmp.forEach((b, i) => b.blk.classList.toggle("on-plate", multi && BLK.cur === i + 1));
+}
+function paintBlock(ui, s, sqMode){
+  const hex = blkHex(s);
+  const fam = s.fgFamily ? fgFam(s) : null;
+  const selVal = PREVIEW.on ? (s.fgPrev && s.fgFamily ? s.fgFamily : "") : (s.fgFamily || "");
+  ui.sel.value = fgCustomShown(s) ? "__custom__" : selVal;
+  const idx = s.fgCustomHex ? -1 : clampIndex(s.fgIndex, fam ? fam.list.length : 0);
+  renderSwatchRow(ui.sw, fam ? s.fgFamily : null, fam ? { [s.fgFamily]: fam } : {}, idx, pickFgSwatch);
+  ui.customWrap.style.display = fgCustomShown(s) ? "block" : "none";
+  ui.colorInp.value = hex;
+  if (!sqMode) ui.sq.classList.add("hidden");
+  else {
+    ui.sq.classList.remove("hidden");
+    ui.sq.textContent = sqMode === "+" ? "+" : "\u2212";
+    ui.sq.style.background = hex;
+    ui.sq.style.color = simpleLuma(hex) > 128 ? "#000000" : "#ffffff";
+  }
+}
+function renderBlocks(){
+  if (!BLK.ready) return;
+  const n = BLK.snaps.length;
+  document.getElementById("fgFsRect").style.background = blkHex(fgSnap(activeFrame()));
+  paintBlock(BLK.main, blkSnap(0), n === 1 ? "+" : "-");
+  document.getElementById("cmpRow").classList.toggle("multi", n > 1);
+  BLK.cmp.forEach((b, i) => {
+    const k = i + 1;
+    b.blk.style.display = k < n ? "" : "none";
+    if (k >= n) return;
+    const last = k === n - 1;
+    paintBlock(b, blkSnap(k), last ? (n < 3 ? "+" : null) : "-");
+  });
+  BLK.arrows.forEach((a, i) => { a.style.display = i < n - 1 ? "flex" : "none"; });
+  blkMark();
+}
+function blkSwitch(j, quiet){
+  if (j === BLK.cur || j < 0 || j >= BLK.snaps.length) return;
+  const f = activeFrame();
+  BLK.snaps[BLK.cur] = fgSnap(f);
+  Object.assign(f, BLK.snaps[j]);
+  BLK.cur = j;
+  if (quiet){
+    document.getElementById("fgFsRect").style.background = blkHex(fgSnap(f));
+    blkMark(); updateStage(); saveState();
+  } else { syncFgUI(); updateStage(); saveState(); }
+}
+function blkAdd(k){
+  if (BLK.snaps.length >= 3 || k !== BLK.snaps.length - 1) return;
+  BLK.snaps.splice(k + 1, 0, Object.assign({}, blkSnap(k)));
+  renderBlocks();
+}
+function blkRemove(j){
+  if (j < 1 || j >= BLK.snaps.length) return;
+  const f = activeFrame();
+  BLK.snaps[BLK.cur] = fgSnap(f);
+  BLK.snaps.splice(j, 1);
+  let c = BLK.cur;
+  if (c === j){ c = Math.min(j, BLK.snaps.length - 1); Object.assign(f, BLK.snaps[c]); }
+  else if (c > j) c--;
+  BLK.cur = c;
+  syncFgUI(); updateStage(); saveState();
+}
+(function buildBlocks(){
+  const row = document.getElementById("cmpRow");
+  row.addEventListener("click", e => e.stopPropagation());
+  BLK.main = {
+    sel: document.getElementById("fgFsSelect"),
+    sw: document.getElementById("fgFsSwatches"),
+    customWrap: document.getElementById("fgFsCustomWrap"),
+    colorInp: document.getElementById("fgCustomColorFS"),
+    sq: document.getElementById("blkSq0")
+  };
+  const mainPanel = document.getElementById("fgFsPanel");
+  mainPanel.addEventListener("click", e => { if (e.target.closest(".mini")) blkSwitch(0, true); }, true);
+  mainPanel.addEventListener("change", () => blkSwitch(0, true), true);
+  mainPanel.addEventListener("input", () => blkSwitch(0, true), true);
+  BLK.main.sq.addEventListener("click", e => {
+    e.stopPropagation();
+    if (BLK.snaps.length === 1) blkAdd(0); else blkRemove(1);
+  });
+  for (let k = 1; k < 3; k++){
+    const arr = document.createElement("button");
+    arr.type = "button";
+    arr.className = "blk-arr";
+    arr.innerHTML = '<svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H27M8 2L3 7L8 12M22 2L27 7L22 12"/></svg>';
+    arr.addEventListener("click", e => {
+      e.stopPropagation();
+      const i = k - 1;
+      blkSwitch(BLK.cur === i ? i + 1 : i);
+    });
+    row.appendChild(arr);
+    BLK.arrows.push(arr);
+    const blk = document.createElement("div");
+    blk.className = "cmp-blk";
+    blk.style.display = "none";
+    blk.innerHTML =
+      '<select></select>' +
+      '<div class="cmp-sw-wrap"><div class="swatch-row"></div><button type="button" class="blk-sq"></button></div>' +
+      '<div class="rainbow-wrap" style="display:none;"><input type="color"></div>';
+    row.appendChild(blk);
+    const ui = {
+      blk: blk,
+      sel: blk.querySelector("select"),
+      sw: blk.querySelector(".swatch-row"),
+      customWrap: blk.querySelector(".rainbow-wrap"),
+      colorInp: blk.querySelector("input[type=color]"),
+      sq: blk.querySelector(".blk-sq")
+    };
+    BLK.cmp.push(ui);
+    blk.addEventListener("click", e => { if (e.target.closest(".mini")) blkSwitch(k, true); }, true);
+    blk.addEventListener("change", () => blkSwitch(k, true), true);
+    blk.addEventListener("input", () => blkSwitch(k, true), true);
+    ui.colorInp.addEventListener("input", e => setFgCustom(e.target.value));
+    ui.sq.addEventListener("click", e => {
+      e.stopPropagation();
+      if (k === BLK.snaps.length - 1) blkAdd(k); else blkRemove(k + 1);
+    });
+  }
+  BLK.ready = true;
+})();
+
 /* ---------- family selects (main + fullscreen) ---------- */
 const bgSel = document.getElementById("bgFamilySelect");
 const fgSel = document.getElementById("fgFamilySelect");
@@ -1827,6 +1979,12 @@ function buildSelects(){
     document.getElementById("fgFsCustomWrap").style.display = "block";
     document.getElementById("fgCustomColorFS").click();
   }, fgNames);
+  BLK.cmp.forEach(b => {
+    populateFsSelect(b.sel, fgSrc, setFgFamily, () => {
+      b.customWrap.style.display = "block";
+      b.colorInp.click();
+    }, fgNames);
+  });
 }
 buildSelects();
 
@@ -1844,6 +2002,7 @@ function syncPreviewBtns(){
 }
 function turnOffPreview(){
   allFrames().forEach(freezeFg);
+  BLK.snaps.forEach(s => { if (s) freezeFg(s); });
   PREVIEW.on = false; PREVIEW.data = null; PREVIEW.names = [];
   syncPreviewBtns();
   buildSelects(); syncFgUI(); updateStage(); saveState();
@@ -1887,7 +2046,6 @@ previewChk.addEventListener("click", async e => {
   openPreviewPicker();
 });
 previewAddBtn.addEventListener("click", openPreviewPicker);
-document.getElementById("fgFsBackBtn").addEventListener("click", swapFgBack);
 document.getElementById("fgBackBtn").addEventListener("click", swapFgBack);
 previewDelBtn.addEventListener("click", async () => {
   if (!PREVIEW.on) return;
@@ -1896,6 +2054,7 @@ previewDelBtn.addEventListener("click", async () => {
   if (!name){ showToast("Сначала выберите семейство"); return; }
   if (!(await confirmBanner("Убрать «" + name + "» из теста?"))) return;
   allFrames().forEach(fr => { if (fr.fgPrev && fr.fgFamily === name) freezeFg(fr); });
+  BLK.snaps.forEach((s, k) => { if (s && k !== BLK.cur && s.fgPrev && s.fgFamily === name) freezeFg(s); });
   delete PREVIEW.data[name];
   if (!Object.keys(PREVIEW.data).length){ turnOffPreview(); return; }
   sortPreviewNames();
@@ -1985,14 +2144,14 @@ document.getElementById("fgCustomColorFS").addEventListener("input", (e) => setF
   let armedAt = 0;
   function restore(){
     if (Date.now() - armedAt < 300) return;
-    document.getElementById("bgFsPanel").classList.remove("picking");
-    document.getElementById("fgFsPanel").classList.remove("picking");
+    document.querySelectorAll(".fs-panel.picking, .cmp-blk.picking").forEach(p => p.classList.remove("picking"));
   }
-  ["bgCustomColorFS", "fgCustomColorFS"].forEach((id) => {
-    const inp = document.getElementById(id);
+  const inputs = [document.getElementById("bgCustomColorFS"), document.getElementById("fgCustomColorFS")]
+    .concat(BLK.cmp.map(b => b.colorInp));
+  inputs.forEach((inp) => {
     inp.addEventListener("click", () => {
       armedAt = Date.now();
-      inp.closest(".fs-panel").classList.add("picking");
+      inp.closest(".fs-panel, .cmp-blk").classList.add("picking");
     });
     inp.addEventListener("change", () => { armedAt = 0; restore(); });
   });
