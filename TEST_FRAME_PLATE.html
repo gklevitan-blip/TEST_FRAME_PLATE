@@ -582,10 +582,13 @@
   #fgBackFsBtn { width:44px; padding:0; }
   #fgBackFsBtn svg { width:30px; height:14px; display:block; }
   #fsLBtn { position:absolute; right:0; bottom:calc(100% + 28px); white-space:nowrap; }
-  #fsCircles { display:none; position:absolute; right:0; top:calc(100% + 28px); gap:16px; z-index:40; }
-  .fs-circ { width:36px; height:36px; padding:0; border-radius:50%; font-size:14px; line-height:1; flex-shrink:0; }
+  .blk-chk { display:none; position:absolute; right:16px; top:15px; width:24px; height:24px; padding:0; box-sizing:border-box;
+    border:1px solid #8a8a8a; border-radius:4px; background:var(--panel-bg); color:var(--panel-bg); cursor:pointer; z-index:2;
+    align-items:center; justify-content:center; font-size:18px; line-height:1; }
+  .stage.blk-three .blk-chk { display:flex; }
+  .blk-chk.on { background:#8a8a8a; }
+  .blk-chk.on::before { content:"✓"; }
   .mini-l { position:absolute; right:1px; bottom:1px; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
-  .blk-off { visibility:hidden; }
 </style>
 </head>
 <body>
@@ -622,18 +625,14 @@
         <div id="fsPrevTools">
           <button type="button" id="fsLBtn" class="fs-tbtn">L=</button>
           <button type="button" id="fgBackFsBtn" class="fs-tbtn"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H27M8 2L3 7L8 12M22 2L27 7L22 12"/></svg></button>
-          <div id="fsCircles">
-            <button type="button" class="fs-tbtn fs-circ on">1</button>
-            <button type="button" class="fs-tbtn fs-circ on">2</button>
-            <button type="button" class="fs-tbtn fs-circ on">3</button>
-          </div>
-        </div>
+                  </div>
         <div id="fsCounter" class="fs-counter halo-text"></div>
         <div class="fs-color-controls">
           <div class="fs-item">
             <button class="fs-rect" id="fgFsRect" type="button"></button>
             <div class="fs-label halo-text">Шрифт</div>
             <div class="fs-panel" id="fgFsPanel">
+              <button type="button" class="blk-chk" data-k="0"></button>
               <select id="fgFsSelect"></select>
               <div class="fs-sw-wrap">
                 <div class="swatch-row" id="fgFsSwatches"></div>
@@ -789,7 +788,7 @@ const DATA = {
 const BUILD = {"id":"bmx0ur21k","date":"28.11.2026"};
 const FILE_DATA = JSON.parse(JSON.stringify(DATA));
 const PREVIEW = { on: false, data: null, names: [] };
-const BLK = { snaps: [null], cur: 0, main: null, cmp: [], arrows: [], ready: false, hide: [false, false, false], showL: false };
+const BLK = { snaps: [null], cur: 0, main: null, cmp: [], arrows: [], ready: false, sel: [], showL: false };
 function fgFam(f){
   return (f.fgPrev && PREVIEW.on && PREVIEW.data && PREVIEW.data[f.fgFamily]) || DATA.text[f.fgFamily];
 }
@@ -1497,7 +1496,7 @@ function openFs(){
 }
 document.getElementById("openFullscreenBtn").addEventListener("click", openFs);
 document.getElementById("closeFullscreenBtn").addEventListener("click", () => {
-  BLK.snaps = [null]; BLK.cur = 0; BLK.hide = [false, false, false]; BLK.showL = false;
+  BLK.snaps = [null]; BLK.cur = 0; BLK.sel = []; BLK.showL = false;
   renderBlocks();
   document.getElementById("stage").classList.remove("fs-mode");
   document.getElementById("fsActionsWrap").style.display = "none";
@@ -1550,7 +1549,7 @@ document.addEventListener("keydown", (e) => {
     const t = e.changedTouches[0];
     const dx = t.clientX - sx, dy = t.clientY - sy;
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy) && Date.now() - st < 800) {
-      stepFrame(dx < 0 ? 1 : -1);
+      shiftFamilies(dx < 0 ? 1 : -1);
     }
   }, { passive: true });
 })();
@@ -1898,7 +1897,7 @@ function paintBlock(ui, s, sqMode){
 function renderBlocks(){
   if (!BLK.ready) return;
   const n = BLK.snaps.length;
-  if (n < 3) BLK.hide = [false, false, false];
+  if (n < 3) BLK.sel = [];
   document.getElementById("fgFsRect").style.background = blkHex(fgSnap(activeFrame()));
   paintBlock(BLK.main, blkSnap(0), n === 1 ? "+" : "-");
   document.getElementById("cmpRow").classList.toggle("multi", n > 1);
@@ -1910,14 +1909,9 @@ function renderBlocks(){
     paintBlock(b, blkSnap(k), last ? (n < 3 ? "+" : null) : "-");
   });
   BLK.arrows.forEach((a, i) => { a.style.display = i < n - 1 ? "flex" : "none"; });
-  const hid = k => n === 3 && BLK.hide[k];
-  document.getElementById("fgFsPanel").classList.toggle("blk-off", hid(0));
-  BLK.cmp.forEach((b, i) => b.blk.classList.toggle("blk-off", hid(i + 1)));
-  const circ = document.getElementById("fsCircles");
-  circ.style.display = n === 3 ? "flex" : "none";
-  circ.querySelectorAll(".fs-circ").forEach((c, k) => { c.classList.toggle("on", !BLK.hide[k]); c.classList.toggle("off", !!BLK.hide[k]); });
+  document.getElementById("stage").classList.toggle("blk-three", n === 3);
+  document.querySelectorAll(".blk-chk").forEach(c => c.classList.toggle("on", BLK.sel.includes(+c.dataset.k)));
   document.getElementById("stage").classList.toggle("blk-multi", n > 1);
-  document.getElementById("fgBackFsBtn").disabled = n === 3 && !BLK.hide.some(Boolean);
   document.getElementById("fsLBtn").classList.toggle("on", BLK.showL);
   blkMark();
 }
@@ -1931,6 +1925,61 @@ function blkSwitch(j, quiet){
     document.getElementById("fgFsRect").style.background = blkHex(fgSnap(f));
     blkMark(); updateStage(); saveState();
   } else { syncFgUI(); updateStage(); saveState(); }
+}
+function shiftFamilies(dir){
+  const names = PREVIEW.on ? PREVIEW.names : namesAlpha(DATA.text);
+  if (!names.length) return;
+  const fam = nm => PREVIEW.on ? PREVIEW.data[nm] : DATA.text[nm];
+  const move = sn => {
+    const i = (sn.fgFamily && !sn.fgCustomHex && !!sn.fgPrev === !!PREVIEW.on) ? names.indexOf(sn.fgFamily) : -1;
+    const j = i < 0 ? (dir > 0 ? 0 : names.length - 1) : (i + dir + names.length) % names.length;
+    const nm = names[j];
+    return Object.assign({}, sn, { fgFamily: nm, fgPrev: !!PREVIEW.on, fgIndex: clampIndex(sn.fgIndex, fam(nm).list.length), fgCustomHex: null });
+  };
+  const stage = document.getElementById("stage");
+  const slotEl = k => k === 0 ? document.getElementById("fgFsPanel") : BLK.cmp[k - 1].blk;
+  const n = BLK.snaps.length;
+  const open = document.getElementById("fgFsPanel").classList.contains("open");
+  stage.querySelectorAll(".blk-ghost").forEach(g => g.remove());
+  for (let k = 0; k < n; k++) slotEl(k).getAnimations().forEach(a => a.cancel());
+  let rects = [], ghost = null;
+  if (open){
+    rects = Array.from({ length: n }, (_, k) => slotEl(k).getBoundingClientRect());
+    const src = slotEl(dir > 0 ? 0 : n - 1), r = rects[dir > 0 ? 0 : n - 1];
+    ghost = src.cloneNode(true);
+    ghost.removeAttribute("id");
+    ghost.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+    const so = src.querySelector("select"), sc = ghost.querySelector("select");
+    if (so && sc) sc.selectedIndex = so.selectedIndex;
+    ghost.classList.add("blk-ghost", "open");
+    ghost.style.cssText += ";position:fixed;margin:0;right:auto;bottom:auto;display:block;pointer-events:none;z-index:31;box-sizing:border-box;" +
+      "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;";
+    stage.appendChild(ghost);
+  }
+  const f = activeFrame();
+  BLK.snaps[BLK.cur] = fgSnap(f);
+  const nw = move(dir > 0 ? BLK.snaps[n - 1] : BLK.snaps[0]);
+  if (dir > 0){ BLK.snaps.shift(); BLK.snaps.push(nw); } else { BLK.snaps.pop(); BLK.snaps.unshift(nw); }
+  BLK.cur = Math.max(0, Math.min(n - 1, BLK.cur - dir));
+  BLK.sel = BLK.sel.map(k => k - dir).filter(k => k >= 0 && k < n);
+  Object.assign(f, BLK.snaps[BLK.cur]);
+  syncFgUI(); updateStage(); saveState();
+  if (!open || !ghost) return;
+  const stepL = n > 1 ? rects[1].left - rects[0].left : rects[0].width + 16;
+  const stepR = n > 1 ? rects[n - 1].left - rects[n - 2].left : rects[0].width + 16;
+  const opt = { duration: 260, easing: "ease-out" };
+  for (let k = 0; k < n; k++){
+    const from = k + dir, el = slotEl(k);
+    if (from >= 0 && from < n){
+      el.animate([{ transform: "translateX(" + (rects[from].left - rects[k].left) + "px)" }, { transform: "translateX(0)" }], opt);
+    } else {
+      const dx = dir > 0 ? stepR : -stepL;
+      el.animate([{ transform: "translateX(" + dx + "px)", opacity: 0 }, { transform: "translateX(0)", opacity: 1 }], opt);
+    }
+  }
+  const gx = dir > 0 ? -stepL : stepR;
+  const ga = ghost.animate([{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(" + gx + "px)", opacity: 0 }], opt);
+  ga.onfinish = () => ghost.remove();
 }
 function blkAdd(k){
   if (BLK.snaps.length >= 3 || k !== BLK.snaps.length - 1) return;
@@ -1983,6 +2032,7 @@ function blkRemove(j){
     blk.className = "cmp-blk";
     blk.style.display = "none";
     blk.innerHTML =
+      '<button type="button" class="blk-chk" data-k="' + k + '"></button>' +
       '<select></select>' +
       '<div class="cmp-sw-wrap"><div class="swatch-row"></div><button type="button" class="blk-sq"></button></div>' +
       '<div class="rainbow-wrap" style="display:none;"><input type="color"></div>';
@@ -2013,21 +2063,16 @@ function blkRemove(j){
   wrap.addEventListener("click", e => e.stopPropagation());
   document.getElementById("fgBackFsBtn").addEventListener("click", () => {
     const n = BLK.snaps.length;
-    if (n === 3 && !BLK.hide.some(Boolean)) return;
-    for (let d = 1; d < n; d++){
-      const j = (BLK.cur + d) % n;
-      if (!(n === 3 && BLK.hide[j])){ blkSwitch(j); return; }
-    }
+    if (n < 2) return;
+    const pair = BLK.sel.length === 2 ? BLK.sel : [0, 1];
+    blkSwitch(BLK.cur === pair[0] ? pair[1] : pair[0]);
   });
   document.getElementById("fsLBtn").addEventListener("click", () => { BLK.showL = !BLK.showL; renderBlocks(); });
-  wrap.querySelectorAll(".fs-circ").forEach((c, k) => c.addEventListener("click", () => {
-    BLK.hide[k] = !BLK.hide[k];
-    if (BLK.hide[k] && BLK.cur === k && BLK.snaps.length === 3){
-      let t = -1;
-      for (let j = k + 1; j < 3; j++) if (!BLK.hide[j]){ t = j; break; }
-      if (t < 0) for (let j = k - 1; j >= 0; j--) if (!BLK.hide[j]){ t = j; break; }
-      if (t >= 0) blkSwitch(t);
-    }
+  document.querySelectorAll(".blk-chk").forEach(c => c.addEventListener("click", e => {
+    e.stopPropagation();
+    const k = +c.dataset.k, i = BLK.sel.indexOf(k);
+    if (i >= 0) BLK.sel.splice(i, 1);
+    else { BLK.sel.push(k); if (BLK.sel.length > 2) BLK.sel.shift(); }
     renderBlocks();
   }));
 })();
@@ -2253,12 +2298,6 @@ document.getElementById("fgFsRect").addEventListener("click", (e) => {
 });
 document.getElementById("bgFsPanel").addEventListener("click", (e) => e.stopPropagation());
 document.getElementById("fgFsPanel").addEventListener("click", (e) => e.stopPropagation());
-document.getElementById("stage").addEventListener("click", () => {
-  document.getElementById("bgFsPanel").classList.remove("open");
-  document.getElementById("fgFsPanel").classList.remove("open");
-  document.getElementById("bgFsRect").classList.remove("active");
-  document.getElementById("fgFsRect").classList.remove("active");
-});
 
 window.addEventListener('resize', () => { applySizes(); });
 
