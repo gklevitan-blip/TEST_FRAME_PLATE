@@ -449,7 +449,7 @@
   <div class="modal-box" style="max-width:340px;">
     <div class="hint" id="replaceText" style="margin:0 0 16px; font-size:15px; color:var(--ink);"></div>
     <div class="btn-row" style="justify-content:space-between; gap:8px;">
-      <button style="background:#e5484d; border-color:#e5484d; color:#fff;" onclick="answerReplace('no')">Нет</button>
+      <button id="replaceNoBtn" style="background:#e5484d; border-color:#e5484d; color:#fff;" onclick="answerReplace('no')">Нет</button>
       <button onclick="answerReplace('cancel')">Отменить</button>
       <button style="background:var(--ok-green); border-color:var(--ok-green); color:#fff;" onclick="answerReplace('yes')">Да</button>
     </div>
@@ -521,34 +521,14 @@
   </div>
 </div>
 
-<div id="saveChoiceModal" class="modal-overlay hidden">
-  <div class="modal-box" style="max-width:340px;">
-    <div class="hint" style="margin:0 0 16px; font-size:15px; color:var(--ink);">Как сохранить правку?</div>
-    <div class="btn-row" style="justify-content:space-between;">
-      <button onclick="closeSaveChoice()">Отмена</button>
-      <button onclick="commitEdit('new')">Добавить как новый</button>
-      <button class="primary" onclick="commitEdit('replace')">Заменить</button>
-    </div>
-  </div>
-</div>
-
 <div class="screen hidden" id="resultScreen">
   <div class="topbar">
     <div class="left-actions">
       <button class="keep-on" onclick="backClick()" title="Вернуться к выбору" style="padding:9px 16px; display:flex; align-items:center; background:var(--ok-green); border-color:var(--ok-green); color:#fff;"><svg width="24" height="16" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>
       <span id="modeLabel" style="align-self:center; color:var(--dim); font-size:13px; font-weight:600;">Fonts</span>
     </div>
-    <div class="sat-actions" style="margin-left:auto; margin-right:44px; display:flex; gap:8px; align-items:center;">
-      <label style="display:inline; margin:0; white-space:nowrap;">Старт</label>
-      <input type="number" id="editStartLVal" placeholder="L" min="0" max="255" step="1" style="width:56px;" disabled oninput="onStartLInput(this)" onblur="onEditFieldBlur()">
-      <label style="display:inline; margin:0; white-space:nowrap;">End L</label>
-      <input type="number" id="editEndLVal" placeholder="L" min="0" max="255" step="1" style="width:56px;" disabled onblur="onEditFieldBlur()">
-      <label style="display:inline; margin:0; white-space:nowrap;">End C*</label>
-      <input type="number" id="editEndCVal" placeholder="C*" min="0" step="0.1" style="width:64px;" disabled onblur="onEditFieldBlur()">
-      <button id="applyEditsBtn" onclick="applyEdits()" style="background:var(--accent); border-color:var(--accent); color:#fff;" disabled>Применить</button>
-      <button id="saveEditsBtn" onclick="saveEdits()" style="background:var(--ok-green); border-color:var(--ok-green); color:#fff; width:38px; padding:9px 0; border-radius:8px;" disabled>OK</button>
-    </div>
     <div class="right-actions">
+      <button id="baseImportBtn" onclick="baseImport()">ИМПОРТ</button>
       <button id="selectAllBtn" onclick="selectAllSets()">Выбрать все</button>
       <button id="exportBtn" onclick="onExportBtn()">ЭКСПОРТ</button>
       <button onclick="downloadSelectedTxt()">Создать txt</button>
@@ -565,6 +545,7 @@
     </div>
     <div class="right-actions">
       <button onclick="pvImport()">ИМПОРТ</button>
+      <button onclick="pvExport()">ЭКСПОРТ</button>
       <button onclick="pvDownloadTxt()">Создать txt</button>
     </div>
   </div>
@@ -1671,10 +1652,6 @@ function downloadCurrent(){
   triggerDownload(nm ? `${nm}.txt` : `${fallbackName(lastHue)}.txt`, rowsToText(lastRows));
 }
 function downloadSelectedTxt(){
-  if(hasUnsavedEdit()){
-    showToast('Есть несохранённые изменения — нажмите OK или снимите галку.');
-    return;
-  }
   const chosen = sets.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
 
@@ -1789,10 +1766,11 @@ function finishRename(){
   renderSets();
 }
 let replaceResolve = null;
-function askReplace(name){
+function askReplace(name, text, hideNo){
   return new Promise(res => {
     replaceResolve = res;
-    document.getElementById('replaceText').textContent = 'Заменить ' + name + '?';
+    document.getElementById('replaceText').textContent = text || ('Заменить ' + name + '?');
+    document.getElementById('replaceNoBtn').style.display = hideNo ? 'none' : '';
     document.getElementById('replaceModal').classList.remove('hidden');
   });
 }
@@ -1822,10 +1800,6 @@ function answerExportConflict(a){
 }
 function famSig(f){ return JSON.stringify([f.hue, f.params, f.list]); }
 async function sendToTest(){
-  if(hasUnsavedEdit()){
-    showToast('Есть несохранённые изменения — нажмите OK или снимите галку.');
-    return;
-  }
   const chosen = sets.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
   const kind = curKind();
@@ -1912,10 +1886,6 @@ function pickExportTarget(t){
   if(t === 'preview') exportToPreview(); else sendToTest();
 }
 async function exportToPreview(){
-  if(hasUnsavedEdit()){
-    showToast('Есть несохранённые изменения — нажмите OK или снимите галку.');
-    return;
-  }
   const chosen = sets.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
   const kind = curKind();
@@ -2033,7 +2003,6 @@ function processReconText(text){
   let p = null;
   try{ p = JSON.parse(text); }catch(e){ p = null; }
   if(!p || p.type !== 'obojm_recon' || !p.kinds){ showToast('Данных из TEST нет.'); return; }
-  if(hasUnsavedEdit()){ showToast('Есть несохранённые изменения — нажмите OK или снимите галку.'); return; }
   saveSets();
   const r = reconCompare(p);
   // совпавшие с TEST семейства больше не помечаются как изменённые/добавленные
@@ -2077,7 +2046,6 @@ function reconToggle(i, checked){
 }
 function afterDownloadSelected(){
   sets.forEach(s => { s.selected = false; });
-  refreshEditBoxes();
   saveSets();
   renderSets();
 }
@@ -2150,7 +2118,6 @@ async function addSet(){
   }
   if(sets.some(s => s.sig === sig)) return;
   if(replaceOld){
-    if(editSession && editSession.id === replaceOld.id){ editSession = null; clearEditBoxesUI(); }
     expandedSets.delete(replaceOld.id);
     sets = sets.filter(x => x !== replaceOld);
   }
@@ -2163,241 +2130,21 @@ async function addSet(){
   showResults(newId);
 }
 
-let editSession = null; // {id, rows, step, sat} — точный бэкап на момент выбора строки, до любого «Применить»
-
 function toggleSelect(id, checked){
   const s = sets.find(s=>s.id===id);
   if(s){ s.selected = checked; }
-  refreshEditBoxes(); // может откатить незакоммиченное превью до saveSets() ниже
   saveSets();
   renderSets(); // уже вызывает updateSelectAllBtn() внутри
 }
 
-// Откатывает незакоммиченное превью (если было) к состоянию на момент
-// выбора строки — используется при снятии галки/переключении без OK.
-function discardPendingEdit(){
-  if(!editSession) return;
-  const s = sets.find(x => x.id === editSession.id);
-  if(s){
-    s.rows = editSession.rows.map(r => ({...r}));
-    s.step = editSession.step;
-    s.sat = editSession.sat;
-    s.sig = computeSignature(s.hue, s.maxVal, s.rows, s.sat);
-  }
-  editSession = null;
-}
-
-// Заполняет Start/Step/Saturation текущими значениями строки, только если
-// отмечена ровно одна. Если отметка снята/сменилась без OK — откатывает
-// незакоммиченное превью прежней строки.
-function refreshEditBoxes(){
-  const chosen = sets.filter(s => s.selected);
-  const startLEl = document.getElementById('editStartLVal');
-  const endLEl = document.getElementById('editEndLVal');
-  const endEl = document.getElementById('editEndCVal');
-  const applyBtn = document.getElementById('applyEditsBtn');
-  const saveBtn = document.getElementById('saveEditsBtn');
-  if(chosen.length === 1){
-    const s = chosen[0];
-    if(!editSession || editSession.id !== s.id){
-      discardPendingEdit(); // если висела правка другой строки — откатить её
-      editSession = { id: s.id, rows: s.rows.map(r => ({...r})), step: s.step, sat: s.sat };
-    }
-    startLEl.value = s.rows[0].L;
-    endLEl.value = s.rows[s.rows.length-1].L;
-    endEl.value = s.rows[s.rows.length-1].C.toFixed(1);
-    startLEl.disabled = false; endLEl.disabled = false; endEl.disabled = false;
-    applyBtn.disabled = false; saveBtn.disabled = false;
-  } else {
-    discardPendingEdit();
-    startLEl.value = '';
-    endLEl.value = '';
-    endEl.value = '';
-    startLEl.disabled = true; endLEl.disabled = true; endEl.disabled = true;
-    applyBtn.disabled = true; saveBtn.disabled = true;
-  }
-}
-
-function getSingleSelected(){
-  const chosen = sets.filter(s => s.selected);
-  if(chosen.length === 0){ showToast('Отметьте чекбоксом одну полосу для этого действия.'); return null; }
-  if(chosen.length > 1){ showToast('Должна быть отмечена только одна полоса.'); return null; }
-  return chosen[0];
-}
-
-// Живой пересчёт: Start/Step/Saturation применяются вместе, строится новый
-// ряд. Не трогает localStorage — оригинал цел в editSession до OK или до
-// снятия галки (тогда откатится автоматически).
-// Срабатывает на blur каждого из трёх полей. Если фокус ушёл не на
-// соседнее поле группы (а значит клавиатура реально закрылась/ушли
-// в другое место экрана) — дублирует «Применить».
-function onEditFieldBlur(){
-  setTimeout(() => {
-    const groupIds = ['editStartLVal','editEndLVal','editEndCVal'];
-    const active = document.activeElement;
-    if(active && groupIds.includes(active.id)) return; // переход между своими полями — не трогаем
-    if(!document.getElementById('applyEditsBtn').disabled){
-      applyEdits();
-    }
-  }, 0);
-}
-
 function rowsEqual(a, b){
   return a.length === b.length && a.every((r,i) => r.hex === b[i].hex && r.L === b[i].L);
-}
-// Есть ли применённая, но не сохранённая (без OK) правка.
-function hasUnsavedEdit(){
-  if(!editSession) return false;
-  const s = sets.find(x => x.id === editSession.id);
-  if(!s) return false;
-  return !rowsEqual(s.rows, editSession.rows);
-}
-
-// Правила: изменение «Старт» (L) сдвигает весь ряд с прежним шагом;
-// изменение End L или End C* пересчитывает шаг при неизменном старте.
-// Возвращает true, если ряд корректен (или изменений нет).
-function applyEdits(){
-  const s = getSingleSelected();
-  if(!s) return false;
-  const rawL = document.getElementById('editStartLVal').value;
-  const rawEndL = document.getElementById('editEndLVal').value;
-  const rawEnd = document.getElementById('editEndCVal').value;
-  if(rawL==='' || rawEndL==='' || rawEnd===''){ showToast('Заполните Старт, End L и End C*.'); return false; }
-  const count = s.rows.length;
-  const curL = s.rows[0].L;
-  const startLChanged = parseFloat(rawL) !== curL;
-  const endLChanged = parseFloat(rawEndL) !== s.rows[count-1].L;
-  const endChanged = parseFloat(rawEnd).toFixed(1) !== s.rows[count-1].C.toFixed(1);
-  if(!startLChanged && !endLChanged && !endChanged) return true;
-
-  let unreachable = false;
-  let startL = curL;
-  if(startLChanged){
-    startL = Math.round(parseFloat(rawL));
-    if(isNaN(startL) || startL < 0 || startL > 255){ showToast('Старт должен быть в пределах 0–255.'); return false; }
-    if(!validStartL(startL)){ showToast(startLMsg()); return false; }
-  }
-  let step = s.step;
-  if(step === null || step === undefined){
-    if(!endChanged && !endLChanged){
-      const delta = startL - curL;
-      const nr = s.rows.map(r => {
-        const L = r.L + delta;
-        if(L < 0 || L > 255) return null;
-        const nr1 = rowWithSat(s.hue, L, r.sOv !== undefined ? r.sOv / 100 : s.sat, s.maxVal);
-        if(r.sOv !== undefined) nr1.sOv = r.sOv;
-        return nr1;
-      });
-      if(nr.some(x => x === null)){ showToast('Ряд выходит за пределы L 0–255.'); return false; }
-      s.rows = nr;
-      s.sig = computeSignature(s.hue, s.maxVal, s.rows, s.sat);
-      document.getElementById('editStartLVal').value = nr[0].L;
-      document.getElementById('editEndLVal').value = nr[nr.length-1].L;
-      document.getElementById('editEndCVal').value = nr[nr.length-1].C.toFixed(1);
-      renderSets();
-      return true;
-    }
-  }
-  if(endChanged && count > 1){
-    const b = lFromC(s.hue, parseFloat(rawEnd), s.maxVal, s.sat);
-    const delta = (b.L - startL) * rowDir();
-    if(delta <= 0){ showToast('End C* должна быть больше C* первой позиции.'); return false; }
-    step = Number((delta / (count - 1)).toFixed(2));
-    unreachable = unreachable || b.unreachable;
-  } else if(endLChanged && count > 1){
-    const eL = Math.round(parseFloat(rawEndL));
-    if(isNaN(eL) || eL < 0 || eL > 255){ showToast('End L должен быть в пределах 0–255.'); return false; }
-    const delta = (eL - startL) * rowDir();
-    if(delta <= 0){ showToast('End L должен быть дальше Старт L.'); return false; }
-    step = Number((delta / (count - 1)).toFixed(2));
-  }
-  const newRows0 = buildRows(s.hue, startL, step, count, s.maxVal, s.sat);
-  if(newRows0.length !== count){ showToast('Ряд выходит за пределы L 0–255.'); return false; }
-  const newRows = reapplyOv(s.rows, newRows0, s.hue, s.maxVal);
-  if(unreachable) showToast('Такая C* недостижима для этого hue — взят максимум.');
-  s.rows = newRows;
-  s.step = step;
-  s.sig = computeSignature(s.hue, s.maxVal, s.rows, s.sat);
-  document.getElementById('editStartLVal').value = newRows[0].L;
-  document.getElementById('editEndLVal').value = newRows[newRows.length-1].L;
-  document.getElementById('editEndCVal').value = newRows[newRows.length-1].C.toFixed(1);
-  renderSets();
-  return true;
-}
-
-// OK — если есть правка, спрашиваем: заменить или добавить как новый.
-function saveEdits(){
-  const s = getSingleSelected();
-  if(!s) return;
-  if(!applyEdits()) return;
-  if(!editSession || editSession.id !== s.id || rowsEqual(s.rows, editSession.rows)){
-    editSession = null;
-    s.selected = false;
-    saveSets();
-    renderSets();
-    clearEditBoxesUI();
-    showToast('Изменений нет.');
-    return;
-  }
-  document.getElementById('saveChoiceModal').classList.remove('hidden');
-}
-function closeSaveChoice(){
-  document.getElementById('saveChoiceModal').classList.add('hidden');
-}
-async function commitEdit(mode){
-  if(returned){ return commitReturn(mode); }
-  if(!editSession) { closeSaveChoice(); return; }
-  const s = sets.find(x => x.id === editSession.id);
-  if(!s){ closeSaveChoice(); return; }
-  const orig = editSession;
-  const flagStart = s.rows[0].L !== orig.rows[0].L;
-  const flagEnd = s.rows[s.rows.length-1].L !== orig.rows[orig.rows.length-1].L;
-  let newTail = '', newName = s.name;
-
-  if(mode === 'replace'){
-    s.editedStartC = flagStart;
-    s.editedEndC = flagEnd;
-    s.editTag = 'Изменен';
-    if(!s.isNew && !s.wasParams) s.wasParams = summaryLine(s.hue, s.maxVal, orig.rows, orig.sat, orig.step, undefined, true);
-    s.selected = false;
-  } else {
-    const newSig = s.sig;
-    if(sets.some(x => x !== s && x.sig === newSig)){
-      closeSaveChoice();
-      showToast('Такой ряд уже есть.');
-      return;
-    }
-    closeSaveChoice();
-    const baseEff = (baseNameOf(s) || fallbackName(s.hue)).trim();
-    const fin = await resolveDupName(baseEff);
-    newTail = tailOf(baseEff, fin);
-    newName = newTail ? fin : baseNameOf(s);
-    const editedRows = s.rows, editedStep = s.step;
-    // оригинал возвращаем как был
-    s.rows = orig.rows.map(r => ({...r}));
-    s.step = orig.step;
-    s.sat = orig.sat;
-    s.sig = computeSignature(s.hue, s.maxVal, s.rows, s.sat);
-    s.selected = false;
-    insertSetSorted({
-      id: nextId++, hue: s.hue, maxVal: s.maxVal, sat: s.sat, step: editedStep,
-      rows: editedRows, selected: false, sig: newSig, name: newName, nameTail: newTail || undefined,
-      editedStartC: flagStart, editedEndC: flagEnd, editTag: 'Добавлен здесь', isNew: true
-    });
-  }
-  editSession = null;
-  closeSaveChoice();
-  saveSets();
-  renderSets();
-  clearEditBoxesUI();
-  showToast(mode === 'replace' ? 'Заменено.' : 'Добавлено как новый.');
 }
 
 function selectAllSets(){
   if(!sets.length) return;
   const allSelected = sets.every(s => s.selected);
   sets.forEach(s => s.selected = !allSelected);
-  refreshEditBoxes(); // откатит незакоммиченное превью раньше saveSets()
   saveSets();
   renderSets();
 }
@@ -2412,10 +2159,6 @@ let pendingDeleteId = null;
 let pendingPvDelete = null;
 let pendingBoxDelete = null;
 function deleteOne(id){
-  if(hasUnsavedEdit() && editSession.id !== id){
-    showToast('Есть несохранённые изменения — нажмите OK или снимите галку.');
-    return;
-  }
   const target = sets.find(x => x.id === id);
   if(!target) return;
   pendingDeleteId = id;
@@ -2443,11 +2186,9 @@ function confirmDeleteOne(){
     return;
   }
   if(id === null) return;
-  if(editSession && editSession.id === id) editSession = null;
   sets = sets.filter(s => s.id !== id);
   saveSets();
   renderSets();
-  refreshEditBoxes();
 }
 let expandedSets = new Set();
 
@@ -2585,21 +2326,6 @@ function applyViewOnly(){
 }
 new MutationObserver(updateFloatBack).observe(document.getElementById('resultScreen'), {attributes: true, attributeFilter: ['class']});
 
-function clearEditBoxesUI(){
-  const ids = ['editStartLVal','editEndLVal','editEndCVal'];
-  ids.forEach(id => { const el = document.getElementById(id); el.value=''; el.disabled=true; });
-  document.getElementById('applyEditsBtn').disabled = true;
-  document.getElementById('saveEditsBtn').disabled = true;
-}
-
-// Для переходов между экранами: откатывает незакоммиченное превью (если
-// есть) и очищает поля. На практике сюда почти не доходит — уход со второй
-// страницы уже блокируется, пока есть отмеченный чекбокс.
-function clearEditBoxes(){
-  discardPendingEdit();
-  clearEditBoxesUI();
-}
-
 function secondFocusId(){
   if(returned && sets.some(x => x.id === returned.id)) return returned.id;
   if(lastRows){
@@ -2619,19 +2345,13 @@ function showResults(focusId){
   document.getElementById('selectScreen').classList.add('hidden');
   document.getElementById('resultScreen').classList.remove('hidden');
   renderSets();
-  clearEditBoxes();
   applyViewOnly();
   const id = focusId === undefined ? secondFocusId() : focusId;
   if(id !== null && id !== undefined) scrollToEl('setblock-' + id);
 }
 function showSelect(){
-  if(sets.some(s => s.selected)){
-    showToast('Сначала решите, что делать с отмеченной полосой — снимите галку.');
-    return;
-  }
   document.getElementById('resultScreen').classList.add('hidden');
   document.getElementById('selectScreen').classList.remove('hidden');
-  clearEditBoxes();
   updateBuildBtn();
 }
 
@@ -2737,10 +2457,6 @@ function setReturnRowState(open){
 
 function returnToFirst(id){
   if(returned) return;
-  if(sets.some(x => x.selected)){
-    showToast('Сначала снимите галку с отмеченной полосы.');
-    return;
-  }
   const s = sets.find(x => x.id === id);
   if(!s) return;
   if(selMode) exitSel();
@@ -3260,6 +2976,117 @@ function processPvImport(text){
   renderPreview();
   showToast(n ? 'Импортировано: ' + n : 'Уже в Preview.');
 }
+/* ---------- Обмен Preview → второй экран ---------- */
+async function pvExport(){
+  const chosen = previewItems.filter(s => s.selected);
+  if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
+  const payload = {
+    type: 'obojm_preview_export',
+    kind: curKind(),
+    families: chosen.map(s => ({
+      name: pvEffName(s), hue: Number(s.hue), maxVal: s.maxVal, sat: s.sat, step: s.step,
+      rows: s.rows.map(r => ({...r})),
+      list: s.rows.map(r => String(r.hex).replace('#','').toUpperCase() + ':' + r.L)
+    }))
+  };
+  try{ await copyText(JSON.stringify(payload)); }
+  catch(e){ showToast('Не удалось скопировать.'); return; }
+  showToast('Скопировано для второго экрана: ' + chosen.length);
+  chosen.forEach(s => { s.selected = false; });
+  savePreview();
+  renderPreview();
+}
+async function baseImport(){
+  let text = null;
+  try{ text = await navigator.clipboard.readText(); }catch(e){ text = null; }
+  if(text === null){
+    document.getElementById('importPasteArea').value = '';
+    importPasteTarget = processBaseImport;
+    document.getElementById('importPasteModal').classList.remove('hidden');
+    return;
+  }
+  processBaseImport(text);
+}
+// Имя семейства → [имя для хранения, хвост варианта, нужно ли закрепить имя вручную]
+function importNameParts(name, hue){
+  const eff = String(name || '').trim();
+  const nm = getNameForHue(hue);
+  const stem = nameStem(eff);
+  const fb = nameStem(fallbackName(hue));
+  if(!eff) return {name: '', tail: undefined, manual: false};
+  if(stem.toLowerCase().startsWith(fb.toLowerCase()) && /^(_\d+)?$/.test(stem.slice(fb.length))){
+    const rest = stem.slice(fb.length);
+    return rest ? {name: eff, tail: rest, manual: false} : {name: '', tail: undefined, manual: false};
+  }
+  const i = stem.indexOf('_');
+  const base = i >= 0 ? stem.slice(0, i) : stem;
+  const tail = i >= 0 ? stem.slice(i) : '';
+  const follows = !!nm && nameStem(nm).toLowerCase() === base.toLowerCase();
+  return {name: eff, tail: follows && tail ? tail : undefined, manual: !follows};
+}
+async function processBaseImport(text){
+  let p = null;
+  try{ p = JSON.parse(text); }catch(e){ p = null; }
+  if(!p || p.type !== 'obojm_preview_export' || !Array.isArray(p.families)){
+    showToast('Данных из Preview нет.');
+    return;
+  }
+  if(p.kind && p.kind !== curKind()){ showToast('Семейства другого типа — переключите режим.'); return; }
+  const items = [];
+  let same = 0;
+  p.families.forEach(f => {
+    let rows = Array.isArray(f.rows) ? f.rows.filter(r => r && /^[0-9A-Fa-f]{6}$/.test(String(r.hex)) && !isNaN(parseInt(r.L))).map(r => ({...r, hex: String(r.hex).toUpperCase()})) : [];
+    if(!rows.length) rows = guestRows(f);
+    if(!rows.length) return;
+    const hue = Number(f.hue);
+    const maxVal = Number(f.maxVal) || 255;
+    const sat = (f.sat === undefined || f.sat === null || isNaN(Number(f.sat))) ? 1.0 : Number(f.sat);
+    const step = f.step === undefined ? ((rows.length > 1) ? (rows[0].L - rows[1].L) : 0) : f.step;
+    const sig = computeSignature(hue, maxVal, rows, sat);
+    if(sets.some(x => x.sig === sig) || items.some(x => x.sig === sig)){ same++; return; }
+    const eff = (String(f.name || '').trim() || fallbackName(hue)).trim();
+    items.push({hue, maxVal, sat, step, rows, sig, eff, name: String(f.name || ''), decision: null});
+  });
+  if(!items.length){ showToast(same ? 'Уже есть на втором экране.' : 'Данных из Preview нет.'); return; }
+  // сначала предупреждаем обо всех совпадениях по полному имени; ничего не меняем до ответа
+  for(const it of items){
+    if(nameTaken(it.eff)){
+      const a = await askReplace(it.eff, 'Семейство ' + it.eff + ' уже есть. Заменить?', true);
+      if(a === 'cancel'){ showToast('Импорт отменён.'); return; }
+      it.decision = a;
+    }
+  }
+  let added = 0, replaced = 0, lastId = null;
+  items.forEach(it => {
+    let fin = it.eff, tail = '';
+    if(nameTaken(it.eff)){
+      const old = it.decision === 'yes' ? sets.find(x => setEffName(x).toLowerCase() === it.eff.toLowerCase()) : null;
+      if(old){
+        expandedSets.delete(old.id);
+        sets = sets.filter(x => x !== old);
+        replaced++;
+      } else {
+        // два импортируемых семейства с одним именем: второе получает суффикс
+        fin = uniqueName(it.eff); tail = tailOf(it.eff, fin);
+      }
+    }
+    const parts = importNameParts(tail ? fin : it.name, it.hue);
+    const nameTail = tail || parts.tail;
+    const nid = nextId++;
+    lastId = nid;
+    const rec = {id: nid, hue: it.hue, maxVal: it.maxVal, sat: it.sat, step: it.step, rows: it.rows, selected: false, sig: it.sig, name: parts.name, nameTail: nameTail || undefined, isNew: true};
+    if(parts.manual && !tail) rec.nameManual = true;
+    insertSetSorted(rec);
+    added++;
+  });
+  saveSets();
+  renderSets();
+  if(lastId !== null) scrollToEl('setblock-' + lastId);
+  const msg = ['Импортировано: ' + added];
+  if(replaced) msg.push('заменено ' + replaced);
+  if(same) msg.push('уже есть ' + same);
+  showToast(msg.join(' · '));
+}
 function pvDownloadTxt(){
   const chosen = previewItems.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
@@ -3344,7 +3171,7 @@ function boxAdd(id){
   let fin = eff, k = 1;
   while(taken(fin)) fin = withExtra(eff, k++);
   b.items.push({
-    id: b.nextItemId++, name: fin, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
+    id: b.nextItemId++, mode, name: fin, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
     rows: lastRows.map(r => ({...r})), sig
   });
   boxSortItems(b);
@@ -3744,10 +3571,58 @@ function syncSetNamesFromList(){
   });
   if(changed){ saveSets(); renderSets(); }
 }
+/* ---------- Имена hue → Preview и боксы ---------- */
+// Меняет имя до первого знака «_», хвост варианта (_1, _2…) сохраняется;
+// имя по умолчанию (FONT_30, Plate_30, 30_Sub) считается безымянным, хвост у него только _N.
+function renameKeepTail(name, hue, nm){
+  const stem = nameStem(String(name || '').trim());
+  const fb = nameStem(fallbackName(hue));
+  let tail = '';
+  if(stem){
+    if(stem.toLowerCase().startsWith(fb.toLowerCase()) && /^(_\d+)?$/.test(stem.slice(fb.length))) tail = stem.slice(fb.length);
+    else { const i = stem.indexOf('_'); tail = i >= 0 ? stem.slice(i) : ''; }
+  }
+  return joinTail(nm, tail);
+}
+function pvSyncNamesFromList(){
+  let changed = false;
+  previewItems.forEach(x => {
+    const nm = getNameForHue(x.hue);
+    if(!nm) return;
+    const nn = renameKeepTail(x.name, x.hue, nm);
+    if(nn === x.name) return;
+    x.name = nn;
+    if(x.guest) x.sig = 'g|' + String(nn).toLowerCase() + '|' + x.rows.map(r => r.hex + ':' + r.L).join(',');
+    changed = true;
+  });
+  if(changed){ savePreview(); renderPreview(); }
+}
+function boxItemMode(it){
+  if(it.mode) return it.mode;
+  const n = String(it.name || '');
+  if(/_sub$/i.test(n)) return 'subs';
+  if(n === n.toUpperCase() && /[A-ZА-ЯЁ]/.test(n)) return 'fonts';
+  return 'plates';
+}
+function boxSyncNamesFromList(){
+  let changed = false;
+  boxes.forEach(b => b.items.forEach(it => {
+    if(boxItemMode(it) !== mode) return;
+    const nm = getNameForHue(it.hue);
+    if(!nm) return;
+    const nn = renameKeepTail(it.name, it.hue, nm);
+    if(nn === it.name) return;
+    it.name = nn;
+    changed = true;
+  }));
+  if(changed){ saveBoxes(); if(boxOpenId !== null) renderBox(); }
+}
 function closeNamesSheet(){
   sortNames();
   saveNames();
   syncSetNamesFromList();
+  pvSyncNamesFromList();
+  boxSyncNamesFromList();
   renderNamesSheet();
   document.getElementById('namesModal').classList.add('hidden');
 }
@@ -3852,7 +3727,7 @@ function setMode(m){
   mode = m;
   pvEdit = null; lastWorkedSetId = null;
   try{ localStorage.setItem(MODE_KEY, mode); }catch(e){}
-  sets = []; nextId = 1; expandedSets = new Set(); editSession = null;
+  sets = []; nextId = 1; expandedSets = new Set();
   hueNames = [];
   loadPreview(); pvExpanded = new Set(); pvStripCr = {};
   loadSets();
