@@ -191,7 +191,9 @@
   .name-row .nameInput{flex:1;}
 
   .box-row{display:flex; gap:8px; align-items:center; margin-bottom:15px;}
-  .box-row .box-in{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left;}
+  .box-row .box-in{flex:1; min-width:0; overflow:hidden; white-space:normal; text-align:left;}
+  .box-row .box-nm{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .box-row .box-hues{display:block; font-size:11px; font-weight:400; line-height:1.3; color:var(--dim); margin-top:2px; white-space:normal; overflow-wrap:anywhere;}
   .box-row .box-go{width:48px; flex:none; padding:9px 0; font-size:20px; line-height:1;}
   .box-row .box-del{width:44px; flex:none; padding:9px 0; font-size:18px; line-height:1;}
   .toast{
@@ -276,7 +278,7 @@
       <div class="row" style="align-items:flex-end; flex-wrap:nowrap;">
         <div><label>Hue (°)</label><input type="number" id="refPlateHue" value="359" min="0" max="360" oninput="onRefPlateChange()" onchange="onRefPlateChange(true)"></div>
         <div style="flex:0 0 80px; min-width:70px;"><label>Дефолт</label><input type="number" id="refPlateDef" value="4" min="1" step="1" oninput="onRefPlateDefChange()" onchange="onRefPlateDefChange()"></div>
-        <div style="flex:0 0 auto; min-width:0;"><button type="button" class="primary" onclick="clearRefPlate()">Очистить</button></div>
+        <div style="flex:0 0 auto; min-width:0;"><button type="button" class="primary" onclick="defaultRefPlate()">Дефолт</button></div>
       </div>
       <div id="refPlateOut"></div>
     </div>
@@ -1064,8 +1066,10 @@ function onRefPlateDefChange(){
   resetPlateIdxToDefault();
   onPlateChange();
 }
-function clearRefPlate(){
-  document.getElementById('refPlateHue').value = '';
+function defaultRefPlate(){
+  document.getElementById('refPlateHue').value = 359;
+  document.getElementById('refPlateDef').value = 4;
+  try{ localStorage.setItem(REF_PLATE_DEF_KEY, '4'); }catch(e){}
   onRefPlateChange();
 }
 function onRefPlateChange(final){
@@ -1361,6 +1365,8 @@ let saPending = null;
 // после вводимого «0» сама ставится запятая (при удалении не вмешивается)
 function saAutoComma(el, e){
   if(e && e.inputType && e.inputType.indexOf('delete') === 0) return;
+  // своя запятая/точка после автоматической заменяет её, а не ставится вторым разделителем
+  el.value = el.value.replace(/[,.]{2,}/g, ',');
   if(el.value === '0') el.value = '0,';
 }
 function saClearErr(){
@@ -3122,6 +3128,7 @@ let boxNextId = 1;
 let boxOpenId = null;
 function saveBoxes(){
   try{ localStorage.setItem(BOX_KEY, JSON.stringify({boxes, nextId: boxNextId})); }catch(e){}
+  renderBoxes();
 }
 function loadBoxes(){
   boxes = []; boxNextId = 1;
@@ -3133,12 +3140,17 @@ function loadBoxes(){
     }
   }catch(e){}
 }
+function boxHuesHtml(b){
+  const hs = [];
+  (b.items || []).forEach(it => { const h = String(it.hue); if(!hs.includes(h)) hs.push(h); });
+  return hs.length ? '<span class="box-hues">' + hs.join(', ') + '</span>' : '';
+}
 function renderBoxes(){
   const c = document.getElementById('boxList');
   if(!c) return;
   c.innerHTML = boxes.map(b => `
     <div class="box-row">
-      <button type="button" class="box-in" onclick="boxAdd(${b.id})">в ${escHtml(b.name)}</button>
+      <button type="button" class="box-in" onclick="boxAdd(${b.id})"><span class="box-nm">в ${escHtml(b.name)}</span>${boxHuesHtml(b)}</button>
       <button type="button" class="box-go" onclick="openBox(${b.id})">→</button>
       <button type="button" class="box-del" onclick="boxAskDelete(${b.id})">✕</button>
     </div>`).join('');
