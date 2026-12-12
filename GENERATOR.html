@@ -170,6 +170,9 @@
   .strip > div{flex:1; min-width:0; height:64px;}
 
   .strip > div{position:relative; display:flex; align-items:center; justify-content:center;}
+  .l-num{position:absolute; right:5px; bottom:2px; font-size:13px; line-height:1; font-family:ui-monospace,Menlo,monospace; pointer-events:none;}
+  #floatL{left:auto; right:14px; background:#a9cdfc; border-color:#a9cdfc; color:#17314f; font-size:26px; font-weight:700; opacity:.6;}
+  #floatL.on{opacity:1;}
   .ret-icon{
     width:28px; height:28px; border-radius:50%; background:rgba(0,0,0,.55); color:#fff;
     display:flex; align-items:center; justify-content:center; font-size:16px; line-height:1; cursor:pointer;
@@ -555,6 +558,8 @@
 </div>
 <button type="button" id="pvFloatClose" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0; font-size:28px;" onclick="closePreview()">✕</button>
 
+<button type="button" id="floatL" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0;" onclick="toggleShowL()">L</button>
+
 <div class="screen hidden" id="boxScreen">
   <div class="topbar">
     <div class="left-actions">
@@ -582,6 +587,29 @@
 <div id="toast" class="toast"></div>
 
 <script>
+const SHOW_L_KEY = 'generator_obojm_show_l_v1';
+let showL = false;
+try{ showL = localStorage.getItem(SHOW_L_KEY) === '1'; }catch(e){}
+function lNumHtml(r){
+  if(!showL) return '';
+  const dark = relLum(r.hex) < 0.18;
+  return `<span class="l-num" style="color:${dark ? '#fff' : '#000'}">${r.L}</span>`;
+}
+function showFloatL(on){
+  const b = document.getElementById('floatL');
+  if(b){ b.classList.toggle('hidden', !on); b.classList.toggle('on', showL); }
+}
+function updateFloatL(){
+  const b = document.getElementById('floatL');
+  if(b) b.classList.toggle('on', showL);
+}
+function toggleShowL(){
+  showL = !showL;
+  try{ localStorage.setItem(SHOW_L_KEY, showL ? '1' : '0'); }catch(e){}
+  updateFloatL();
+  renderPreview();
+  renderBox();
+}
 let sets = [];
 let nextId = 1;
 let mode = 'fonts'; // 'fonts' | 'plates' | 'subs'
@@ -2780,6 +2808,7 @@ function openPreview(focusId){
   document.getElementById('resultScreen').classList.add('hidden');
   document.getElementById('previewScreen').classList.remove('hidden');
   document.getElementById('pvFloatClose').classList.remove('hidden');
+  showFloatL(true);
   document.getElementById('pvModeLabel').textContent = mode === 'plates' ? 'Plates' : mode === 'subs' ? 'Subtitles' : 'Fonts';
   renderPreview();
   window.scrollTo(0, 0);
@@ -2789,6 +2818,7 @@ function openPreview(focusId){
 function closePreview(){
   document.getElementById('previewScreen').classList.add('hidden');
   document.getElementById('pvFloatClose').classList.add('hidden');
+  showFloatL(false);
   document.getElementById('selectScreen').classList.remove('hidden');
   updateBuildBtn();
   window.scrollTo(0, 0);
@@ -2881,7 +2911,7 @@ function renderPreview(){
       let inner = '';
       if(isOpen && !s.guest && i === retAt) inner += `<button type="button" class="prv-ret" onclick="event.stopPropagation(); pvReturn(${s.id})"><svg width="24" height="16" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>`;
       if(crIdx !== null && i === winAt && !(isOpen && !s.guest && i === retAt)) inner += `<span class="cr-win" onclick="event.stopPropagation()"><input type="number" class="cr-inp" step="1" value="${crIdx}" onclick="event.stopPropagation()" oninput="pvLiveCr(${s.id}, this.value)" onchange="pvSetCr(${s.id}, this.value)"></span>`;
-      return `<div style="background:#${r.hex}">${inner}</div>`;
+      return `<div style="background:#${r.hex}">${inner}${lNumHtml(r)}</div>`;
     }).join('');
     const detail = isOpen ? detailTable(s.rows, pvStripCr[s.id]) : '';
     return `
@@ -3231,6 +3261,7 @@ function openBox(id){
   document.getElementById('pvFloatClose').classList.add('hidden');
   document.getElementById('boxScreen').classList.remove('hidden');
   document.getElementById('bxFloatClose').classList.remove('hidden');
+  showFloatL(true);
   renderBox();
   window.scrollTo(0, 0);
 }
@@ -3238,6 +3269,7 @@ function closeBox(){
   boxOpenId = null;
   document.getElementById('boxScreen').classList.add('hidden');
   document.getElementById('bxFloatClose').classList.add('hidden');
+  showFloatL(false);
   document.getElementById('selectScreen').classList.remove('hidden');
   updateBuildBtn();
   window.scrollTo(0, 0);
@@ -3254,7 +3286,7 @@ function renderBox(){
   boxSortItems(b);
   c.innerHTML = b.items.map(s => {
     const header = '<b>' + escHtml(s.name) + '</b> — ' + summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
-    const strip = s.rows.map(r => `<div style="background:#${r.hex}"></div>`).join('');
+    const strip = s.rows.map(r => `<div style="background:#${r.hex}">${lNumHtml(r)}</div>`).join('');
     return `
       <div class="set-block">
         <div class="set-header">
