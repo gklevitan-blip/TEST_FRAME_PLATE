@@ -841,7 +841,7 @@ function compareRowsFor(hue, p){
   return {rows: buildRows(hue, start, step, count, maxVal, sat), step};
 }
 let cmpCols = [], cmpShowCR = false, cmpSel = new Set();
-let cmpFromBox = false, boxTable = false;
+let cmpFromBox = false, boxTable = false, cmpParams = {};
 const NOTES_KEY = 'generator_notes_v1';
 function noteKey(h, r){ return [h, r.n, r.hex, r.L, r.real, r.C, r.cr].join('|'); }
 function notesAdd(groups, hue, r){
@@ -930,7 +930,7 @@ function renderCompareCols(cols, p){
   const showCR = (mode === 'fonts' && !!findRefPlateSet()) || (mode === 'plates' && document.getElementById('fontChk').checked && !!findRefFontSet());
   const grid = document.getElementById('cmpGrid');
   grid.style.gridTemplateColumns = 'repeat(' + cols.length + ', minmax(max-content, 1fr))';
-  cmpCols = cols; cmpShowCR = showCR; cmpSel = new Set();
+  cmpCols = cols; cmpParams = p || {}; cmpShowCR = showCR; cmpSel = new Set();
   grid.innerHTML = cols.map((c, ci) => {
     let html = '<div class="cmp-col"><div class="hint">' + (c.name ? '<b>' + escHtml(c.name) + '</b> — ' : '') + summaryLine(c.hue, c.maxVal !== undefined ? c.maxVal : p.maxVal, c.rows, c.sat !== undefined ? c.sat : p.sat, c.step) + '</div>';
     html += '<table><tr><th>№</th><th></th><th>HEX</th><th>L</th><th>CIE L*</th><th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
@@ -3213,10 +3213,28 @@ function submitBoxName(){
   const nm = document.getElementById('boxNameInput').value.trim();
   if(!nm){ showToast('Введите название бокса.'); return; }
   if(boxes.some(b => b.name.toLowerCase() === nm.toLowerCase())){ showToast('Бокс с таким названием уже есть.'); return; }
-  boxes.push({id: boxNextId++, name: nm, items: [], nextItemId: 1});
+  const nb = {id: boxNextId++, name: nm, items: [], nextItemId: 1};
+  let added = 0;
+  const fromTable = !document.getElementById('cmpScreen').classList.contains('hidden') && !cmpFromBox;
+  if(fromTable){
+    cmpCols.forEach(c => {
+      const maxVal = c.maxVal !== undefined ? c.maxVal : cmpParams.maxVal;
+      const sat = c.sat !== undefined ? c.sat : cmpParams.sat;
+      const sig = computeSignature(c.hue, maxVal, c.rows, sat);
+      if(nb.items.some(x => x.sig === sig)) return;
+      const eff = (getNameForHue(c.hue) || fallbackName(c.hue)).trim();
+      let fin = eff, k = 1;
+      while(nb.items.some(x => x.name.toLowerCase() === fin.toLowerCase())) fin = withExtra(eff, k++);
+      nb.items.push({id: nb.nextItemId++, mode, name: fin, hue: c.hue, maxVal, sat, step: c.step, rows: c.rows.map(r => ({...r})), sig});
+      added++;
+    });
+    boxSortItems(nb);
+  }
+  boxes.push(nb);
   saveBoxes();
   renderBoxes();
   closeBoxName();
+  if(fromTable) showToast('Бокс «' + nm + '» создан: семейств ' + added);
 }
 function boxAdd(id){
   const b = boxes.find(x => x.id === id);
