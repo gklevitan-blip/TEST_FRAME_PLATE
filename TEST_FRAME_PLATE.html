@@ -2444,6 +2444,27 @@ function buildReference(){
   refreshChangeUI();
 }
 
+function compactParams(params, n){
+  try{
+    const m = String(params).match(/S=(\d+)%(?:\(([^)]*)\))?/);
+    if (!m || !m[2] || n < 1) return params;
+    const eff = new Array(n).fill(Number(m[1]));
+    const parts = m[2].split(",");
+    for (const raw of parts){
+      const o = raw.trim().match(/^(\d+)(?:-(\d+))?=(\d+)%$/);
+      if (!o) return params;
+      const a = Number(o[1]), b = o[2] ? Number(o[2]) : a;
+      for (let i = a; i <= b; i++){ if (i >= 1 && i <= n) eff[i-1] = Number(o[3]); }
+    }
+    const first = eff[0], last = eff[n-1];
+    let txt;
+    if (eff.every(v => v === first)) txt = first + "%";
+    else if (first !== last) txt = first + "%-" + last + "%";
+    else txt = Math.max.apply(null, eff) + "%-" + Math.min.apply(null, eff) + "%";
+    return params.replace(m[0], "S=" + txt);
+  }catch(e){ return params; }
+}
+
 function familyBlock(name, fam, kind){
   const block = document.createElement("div");
   block.className = "family-block";
@@ -2460,7 +2481,7 @@ function familyBlock(name, fam, kind){
     nm.style.fontWeight = "600";
     nm.textContent = name;
     t.appendChild(nm);
-    t.appendChild(document.createTextNode(" — " + fam.params));
+    t.appendChild(document.createTextNode(" — " + compactParams(fam.params, fam.list ? fam.list.length : 0)));
     label.appendChild(t);
   }
   const markKey = kindKeys(kind).data + "|" + name;
