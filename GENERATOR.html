@@ -3071,11 +3071,10 @@ function importNameParts(name, hue){
     const rest = stem.slice(fb.length);
     return rest ? {name: eff, tail: rest, manual: false} : {name: '', tail: undefined, manual: false};
   }
-  const i = stem.indexOf('_');
-  const base = i >= 0 ? stem.slice(0, i) : stem;
-  const tail = i >= 0 ? stem.slice(i) : '';
-  const follows = !!nm && nameStem(nm).toLowerCase() === base.toLowerCase();
-  return {name: eff, tail: follows && tail ? tail : undefined, manual: !follows};
+  const nmStem = nm ? nameStem(nm) : '';
+  const rest = stem.slice(nmStem.length);
+  const follows = !!nmStem && stem.toLowerCase().startsWith(nmStem.toLowerCase()) && /^(_\d+)?$/.test(rest);
+  return {name: eff, tail: follows && rest ? rest : undefined, manual: !follows};
 }
 async function processBaseImport(text){
   let p = null;
@@ -3651,6 +3650,7 @@ function sortNames(){
 function openNamesSheet(){
   sortNames();
   hueNames.forEach(n => n.selected = false);
+  namesBefore = hueNames.map(n => ({hue: n.hue, name: n.name}));
   renderNamesSheet();
   document.getElementById('namesModal').classList.remove('hidden');
 }
@@ -3659,25 +3659,51 @@ function openNamesSheet(){
 function syncSetNamesFromList(){
   let changed = false;
   sets.forEach(s => {
-    if(s.nameManual) return;
     const nm = getNameForHue(s.hue);
-    const full = joinTail(nm, s.nameTail);
-    if(nm && s.name !== full){ s.name = full; changed = true; }
+    if(!nm) return;
+    const v = nameVariant(s.name, s.hue, nm);
+    if(s.nameManual && !v.known) return; // имя задано вручную
+    const full = joinTail(nm, v.tail);
+    if(s.name !== full){ s.name = full; s.nameTail = v.tail || undefined; s.nameManual = false; changed = true; }
   });
   if(changed){ saveSets(); renderSets(); }
 }
 /* ---------- Имена hue → Preview и боксы ---------- */
-// Меняет имя до первого знака «_», хвост варианта (_1, _2…) сохраняется;
-// имя по умолчанию (FONT_30, Plate_30, 30_Sub) считается безымянным, хвост у него только _N.
-function renameKeepTail(name, hue, nm){
+// Название из списка меняется целиком (в нём могут быть «_», пробел, дефис),
+// сохраняется только номер варианта в конце (_1, _2…).
+let namesBefore = []; // список названий на момент открытия
+function oldNameForHue(hue){
+  const f = namesBefore.find(n => Number(n.hue) === Number(hue));
+  const v = f && f.name ? f.name.trim() : '';
+  return mode === 'subs' ? subName(v) : v;
+}
+// Разбор имени: начинается ли оно с одного из известных названий и какой у него номер варианта.
+function nameVariant(name, hue, nm){
   const stem = nameStem(String(name || '').trim());
-  const fb = nameStem(fallbackName(hue));
-  let tail = '';
-  if(stem){
-    if(stem.toLowerCase().startsWith(fb.toLowerCase()) && /^(_\d+)?$/.test(stem.slice(fb.length))) tail = stem.slice(fb.length);
-    else { const i = stem.indexOf('_'); tail = i >= 0 ? stem.slice(i) : ''; }
+  const bases = [nm, oldNameForHue(hue), fallbackName(hue)].filter(Boolean).map(nameStem).sort((a, b) => b.length - a.length);
+  // «хвосты» самих названий, накопившиеся из-за прежней ошибки
+  const junk = [];
+  [nm, oldNameForHue(hue)].filter(Boolean).map(nameStem).forEach(b => {
+    const u = b.replace(/[\s-]+/g, '_'), i = u.indexOf('_');
+    if(i >= 0) junk.push(u.slice(i).toLowerCase());
+  });
+  const base = bases.find(b => {
+    const l = stem.toLowerCase(), bl = b.toLowerCase();
+    return l === bl || l.startsWith(bl + '_');
+  });
+  let rest = base ? stem.slice(base.length) : stem;
+  for(let again = true; again;){
+    again = false;
+    for(const j of junk){
+      const l = rest.toLowerCase();
+      if(l === j || l.startsWith(j + '_')){ rest = rest.slice(j.length); again = true; break; }
+    }
   }
-  return joinTail(nm, tail);
+  const m = rest.match(/_\d+$/);
+  return {known: !!base, tail: m ? m[0] : ''};
+}
+function renameKeepTail(name, hue, nm){
+  return joinTail(nm, nameVariant(name, hue, nm).tail);
 }
 function pvSyncNamesFromList(){
   let changed = false;
