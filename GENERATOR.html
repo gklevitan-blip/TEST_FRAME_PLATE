@@ -456,6 +456,16 @@
   </div>
 </div>
 
+<div id="addBaseModal" class="modal-overlay hidden">
+  <div class="modal-box" style="max-width:340px;">
+    <div class="hint" style="margin:0 0 16px; font-size:15px; color:var(--ink);">Добавить в Base?</div>
+    <div class="btn-row" style="justify-content:space-between; gap:8px;">
+      <button style="background:#e5484d; border-color:#e5484d; color:#fff;" onclick="answerAddBase(false)">Нет</button>
+      <button style="background:var(--ok-green); border-color:var(--ok-green); color:#fff;" onclick="answerAddBase(true)">Да</button>
+    </div>
+  </div>
+</div>
+
 <div id="replaceModal" class="modal-overlay hidden">
   <div class="modal-box" style="max-width:340px;">
     <div class="hint" id="replaceText" style="margin:0 0 16px; font-size:15px; color:var(--ink);"></div>
@@ -1658,7 +1668,7 @@ function renderTable(hue, maxVal, rows, sat, step){
   });
   html += '</table>';
   document.getElementById('genOut').innerHTML = html;
-  document.getElementById('addBtn').disabled = !!returned && !returned.open;
+  document.getElementById('addBtn').disabled = (!!returned && !returned.open) || !!(pvEdit && pvEdit.guest);
   updateSUndoUI();
 }
 
@@ -1943,7 +1953,7 @@ async function exportToPreview(){
   const payload = {
     type: 'obojm_to_preview',
     kind: kind,
-    families: chosen.map(s => { const i = genFamInfo(s, kind); return {name: i.name, hue: i.hue, params: i.params, list: i.list}; })
+    families: chosen.map(s => { const i = genFamInfo(s, kind); return {name: i.name, hue: i.hue, params: i.params, list: i.list, maxVal: s.maxVal, sat: s.sat, step: s.step, rows: s.rows, hux: s.hux}; })
   };
   try{ await copyText(JSON.stringify(payload)); }
   catch(e){ showToast('Не удалось скопировать.'); return; }
@@ -2150,14 +2160,28 @@ function insertSetSorted(newSet){
   sets.splice(idx, 0, newSet);
 }
 
+let addBaseResolve = null;
+function askAddBase(){
+  return new Promise(res => {
+    addBaseResolve = res;
+    document.getElementById('addBaseModal').classList.remove('hidden');
+  });
+}
+function answerAddBase(yes){
+  document.getElementById('addBaseModal').classList.add('hidden');
+  const r = addBaseResolve; addBaseResolve = null;
+  if(r) r(yes);
+}
 async function addSet(){
   if(returned){ addReturned(); return; }
+  if(pvEdit && pvEdit.guest) return;
   if(!lastRows) return;
   const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
   if(sets.some(s => s.sig === sig)){
     showToast('Уже добавлено.');
     return;
   }
+  if(!(await askAddBase())) return;
   const nm0 = getNameForHue(lastHue);
   const eff = (nm0 || fallbackName(lastHue)).trim();
   let fin = eff, tail = '', replaceOld = null;
@@ -2765,7 +2789,17 @@ async function sendToPreview(){
     id, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
     rows: lastRows.map(r => ({...r})), name, sig, selected: false, snap: pvSnap()
   });
-  if(edit){
+  const fromGuest = (!fromReturn && pvEdit && pvEdit.guest) ? pvEdit : null;
+  if(fromGuest){
+    if(rowsKey(lastRows) === fromGuest.key){ showToast('Изменений нет.'); focusId = fromGuest.id; }
+    else if(existing){ showToast('Такой ряд уже есть в Preview: ' + pvEffName(existing) + '.'); return; }
+    else {
+      const nid = previewNextId++;
+      previewItems.push(mk(nid, pvVariantName(fromGuest, lastHue)));
+      focusId = nid;
+      savePreview();
+    }
+  } else if(edit){
     // правится ряд, возвращённый из Preview: речь всегда о нём
     if(existing === edit){
       showToast('Изменений нет.');
@@ -2926,8 +2960,8 @@ function renderPreview(){
     if(winAt === retAt && n > 1) winAt = n - 1 === retAt ? 0 : winAt;
     const strip = s.rows.map((r, i) => {
       let inner = '';
-      if(isOpen && !s.guest && i === retAt) inner += `<button type="button" class="prv-ret" onclick="event.stopPropagation(); pvReturn(${s.id})"><svg width="24" height="16" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>`;
-      if(crIdx !== null && i === winAt && !(isOpen && !s.guest && i === retAt)) inner += `<span class="cr-win" onclick="event.stopPropagation()"><input type="number" class="cr-inp" step="1" value="${crIdx}" onclick="event.stopPropagation()" oninput="pvLiveCr(${s.id}, this.value)" onchange="pvSetCr(${s.id}, this.value)"></span>`;
+      if(isOpen && i === retAt) inner += `<button type="button" class="prv-ret" onclick="event.stopPropagation(); pvReturn(${s.id})"><svg width="24" height="16" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>`;
+      if(crIdx !== null && i === winAt && !(isOpen && i === retAt)) inner += `<span class="cr-win" onclick="event.stopPropagation()"><input type="number" class="cr-inp" step="1" value="${crIdx}" onclick="event.stopPropagation()" oninput="pvLiveCr(${s.id}, this.value)" onchange="pvSetCr(${s.id}, this.value)"></span>`;
       return `<div style="background:#${r.hex}">${inner}${lNumHtml(r)}</div>`;
     }).join('');
     const detail = isOpen ? detailTable(s.rows, pvStripCr[s.id]) : '';
@@ -2955,14 +2989,16 @@ function pvDelete(id){
 }
 function pvReturn(id){
   const s = previewItems.find(x => x.id === id);
-  if(!s || s.guest || !s.snap) return;
+  if(!s || (!s.guest && !s.snap)) return;
   if(returned){ showToast('Сначала завершите возврат.'); return; }
   if(lastRows){
     const sg = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
-    const kept = previewItems.some(x => !x.guest && x.sig === sg) || sets.some(x => x.sig === sg);
+    const kept = previewItems.some(x => x.guest ? rowsKey(x.rows) === rowsKey(lastRows) : x.sig === sg) || sets.some(x => x.sig === sg);
     if(!kept && !confirm('На первом экране ряд, которого нет ни в Preview, ни на втором экране. Заменить его?')) return;
     clearFirstScreen();
   }
+  if(s.guest){ pvReturnGuest(s); return; }
+  pvEdit = null;
   const g = e => document.getElementById(e);
   const sn = s.snap;
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
@@ -2984,6 +3020,36 @@ function pvReturn(id){
   renderTable(lastHue, lastMaxVal, lastRows, lastSat, lastStep);
   g('addBtn').disabled = false;
   closePreview();
+}
+function rowsKey(rows){ return rows.map(r => r.hex + ':' + r.L).join(','); }
+// Образ BASE на первый экран: сам ряд в Preview не меняется, «Добавить» не активна
+function pvReturnGuest(s){
+  const txt = String(s.paramsText || '');
+  const num = re => { const m = re.exec(txt); return m ? parseFloat(m[1]) : null; };
+  const d = s.data || {};
+  const maxVal = d.maxVal || num(/MAX=(\d+(?:\.\d+)?)/) || 255;
+  const sat = d.sat !== undefined ? d.sat : (num(/\bS=(\d+(?:\.\d+)?)%/) ?? 100) / 100;
+  const step = d.step !== undefined ? d.step : num(/шаг=(-?\d+(?:\.\d+)?)/);
+  const rows = (d.rows || s.rows).map(r => ({...r}));
+  clearFirstScreen();
+  pvEdit = {id: s.id, guest: true, name: s.name, hue: s.hue, key: rowsKey(rows)};
+  populateFromSet({hue: s.hue, maxVal, sat, step, rows, hux: d.hux});
+  updateBuildBtn();
+  closePreview();
+}
+// Имя варианта от BASE: не совпадает ни с Base, ни с рядами Preview
+function pvVariantName(src, hue){
+  const taken = n => nameTaken(n) || previewItems.some(x => pvEffName(x).toLowerCase() === n.toLowerCase());
+  const eff = (getNameForHue(hue) || fallbackName(hue)).trim();
+  let base = eff;
+  if(Number(hue) === Number(src.hue) && src.name){
+    base = src.name.trim();
+    const m = /^(.*)_\d+$/.exec(nameStem(base));
+    const roots = [nameStem(eff), nameStem(fallbackName(hue))];
+    if(m && roots.includes(m[1])) base = mode === 'subs' ? m[1] + SUB_SFX : m[1];
+  }
+  let n = 1; while(taken(withExtra(base, n))) n++;
+  return withExtra(base, n);
 }
 function guestRows(f){
   const mm = /MAX=(\d+(?:\.\d+)?)/.exec(String(f.params || ''));
@@ -3021,8 +3087,10 @@ function processPvImport(text){
     const rows = guestRows(f);
     if(!rows.length) return;
     const sig = 'g|' + String(f.name).toLowerCase() + '|' + rows.map(r => r.hex + ':' + r.L).join(',');
-    if(previewItems.some(x => x.sig === sig)) return;
-    previewItems.push({id: previewNextId++, guest: true, name: String(f.name || ''), hue: Number(f.hue), paramsText: String(f.params || ''), rows, sig, selected: false});
+    const data = Array.isArray(f.rows) ? {maxVal: f.maxVal, sat: f.sat, step: f.step, rows: f.rows, hux: f.hux} : undefined;
+    const old = previewItems.find(x => x.sig === sig);
+    if(old){ if(data) old.data = data; return; }
+    previewItems.push({id: previewNextId++, guest: true, data, name: String(f.name || ''), hue: Number(f.hue), paramsText: String(f.params || ''), rows, sig, selected: false});
     n++;
   });
   savePreview();
