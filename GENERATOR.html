@@ -2951,6 +2951,7 @@ function renderPreview(){
   const c = document.getElementById('previewContainer');
   if(!previewItems.length){ c.innerHTML = ''; updatePvSelAll(); return; }
   c.innerHTML = previewItems.map(s => {
+    if(s.guest) guestSov(s);
     const params = s.guest ? escHtml(s.paramsText || ('hue=' + s.hue)) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
     const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + '<span class="edited-param">BASE</span>' : '');
     const header = (nameHtml ? nameHtml + ' — ' : '') + params;
@@ -3038,6 +3039,7 @@ function pvApply(s){
 function rowsKey(rows){ return rows.map(r => r.hex + ':' + r.L).join(','); }
 // Образ BASE на первый экран: сам ряд в Preview не меняется, «Добавить» не активна
 function pvReturnGuest(s){
+  guestSov(s);
   const txt = String(s.paramsText || '');
   const num = re => { const m = re.exec(txt); return m ? parseFloat(m[1]) : null; };
   const d = s.data || {};
@@ -3064,6 +3066,21 @@ function pvVariantName(src, hue){
   }
   let n = 1; while(taken(withExtra(base, n))) n++;
   return withExtra(base, n);
+}
+// Точечные S у BASE: из полных данных, а у старых импортов — из строки параметров
+function guestSov(s){
+  const full = s.data && s.data.rows;
+  if(full){
+    s.rows.forEach(r => { const x = full.find(y => y.L === r.L && y.hex === r.hex); if(x && x.sOv !== undefined) r.sOv = x.sOv; });
+    return;
+  }
+  const m = /\bS=[^,(]*\(([^)]*)\)/.exec(String(s.paramsText || '').replace(/<[^>]*>/g, ''));
+  if(!m) return;
+  m[1].split(',').forEach(part => {
+    const q = /^\s*(\d+)(?:-(\d+))?=(\d+(?:\.\d+)?)%/.exec(part);
+    if(!q) return;
+    for(let i = +q[1]; i <= +(q[2] || q[1]); i++) if(s.rows[i-1]) s.rows[i-1].sOv = parseFloat(q[3]);
+  });
 }
 function guestRows(f){
   const mm = /MAX=(\d+(?:\.\d+)?)/.exec(String(f.params || ''));
