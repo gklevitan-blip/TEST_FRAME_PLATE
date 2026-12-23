@@ -2476,6 +2476,18 @@ function applyContrastUI(b){
   renderTable(lastHue, lastMaxVal, lastRows, lastSat, lastStep);
   g('addBtn').disabled = true;
 }
+// Финиш в меню не переносится: ряд задан начальным L, шагом и количеством.
+// Только если единого шага у ряда нет, остаётся финишный L=
+function dropEndFields(rows, step){
+  const g = id => document.getElementById(id);
+  const n = rows.length, first = rows[0].L, last = rows[n-1].L;
+  const fits = v => v !== null && v !== undefined && !isNaN(v) && rows.every((r, i) => Math.round(first + rowDir()*v*i) === r.L);
+  const st = [step, n > 1 ? Number(((last - first) * rowDir() / (n - 1)).toFixed(2)) : 0].find(fits);
+  delete autoFill.genStep;
+  g('genStep').value = st === undefined ? '' : st;
+  g('genEndL').value = st === undefined ? last : '';
+  g('genEndC').value = '';
+}
 function populateFromSet(s){
   const g = id => document.getElementById(id);
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
@@ -2488,6 +2500,7 @@ function populateFromSet(s){
   if(returned) returned.exact = {end: s.rows[s.rows.length-1].C, endTxt: g('genEndC').value};
   g('genMax').value = s.maxVal;
   g('genSat').value = Math.round(s.sat * 10000) / 100;
+  dropEndFields(s.rows, s.step);
   sUndo = [];
   lastRows = s.rows.map(r => ({...r}));
   // «оригинал» для Сброса S — ряд без точечных S (иначе Сброс ничего не меняет)
@@ -3020,6 +3033,7 @@ function pvApply(s){
   Object.assign(autoFill, sn.autoFill || {});
   Object.keys(sn.vals).forEach(k => { g(k).value = sn.vals[k]; });
   g('fontChk').checked = !!sn.fontChk;
+  dropEndFields(s.rows, s.step);
   lastRows = s.rows.map(r => ({...r}));
   lastRowsOriginal = sn.lastRowsOriginal.map(r => ({...r}));
   lastHue = s.hue; lastMaxVal = s.maxVal; lastSat = s.sat;
