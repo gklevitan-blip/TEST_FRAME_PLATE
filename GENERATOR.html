@@ -331,7 +331,7 @@
     <h2>Построенный ряд</h2>
     <div id="genOut"></div>
     <div id="refCheckRow" class="hint hidden" style="margin-top:10px; display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap;">
-      <div id="selBox" style="display:flex; align-items:center; gap:16px; margin-right:auto; flex-wrap:wrap;">
+      <div id="selBox" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
         <span id="sTools" style="display:contents;">
         <span style="display:flex; align-items:center; gap:16px; margin-right:8px;">
         <button type="button" id="sBtn" class="s-btn" onclick="onSBtn()">S</button>
@@ -343,6 +343,7 @@
         </span>
         <button type="button" id="toPreviewBtn" style="padding:7px 10px; margin-left:8px;" onclick="sendToPreview()" disabled>В Preview</button>
       </div>
+      <button type="button" id="revertBtn" aria-label="Вернуть" onclick="pvRevert()" disabled style="width:36px; height:36px; padding:0; flex:none; margin-left:12px; margin-right:auto; display:flex; align-items:center; justify-content:center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
       <div id="plateBox" style="display:flex; align-items:center; gap:8px;">
         <label style="display:flex; align-items:center; gap:6px; color:var(--ink); margin:6px 0; white-space:nowrap;">
           Контраст
@@ -1669,6 +1670,7 @@ function renderTable(hue, maxVal, rows, sat, step){
   html += '</table>';
   document.getElementById('genOut').innerHTML = html;
   document.getElementById('addBtn').disabled = (!!returned && !returned.open) || !!(pvEdit && pvEdit.guest);
+  document.getElementById('revertBtn').disabled = !(pvEdit && pvEdit.src);
   updateSUndoUI();
 }
 
@@ -2997,7 +2999,19 @@ function pvReturn(id){
     if(!kept && !confirm('На первом экране ряд, которого нет ни в Preview, ни на втором экране. Заменить его?')) return;
     clearFirstScreen();
   }
-  if(s.guest){ pvReturnGuest(s); return; }
+  pvApply(s);
+}
+// Заново вытащить семейство в том виде, в каком оно пришло из Preview
+function pvRevert(){
+  if(!pvEdit || !pvEdit.src || returned) return;
+  const src = pvEdit.src, y = window.scrollY;
+  clearFirstScreen();
+  pvApply(src);
+  window.scrollTo(0, y);
+}
+function pvApply(s){
+  const src = JSON.parse(JSON.stringify(s));
+  if(s.guest){ pvReturnGuest(s); pvEdit.src = src; document.getElementById('revertBtn').disabled = false; return; }
   pvEdit = null;
   const g = e => document.getElementById(e);
   const sn = s.snap;
@@ -3016,7 +3030,7 @@ function pvReturn(id){
   if(sn.hux){ huxElig = sn.hux.elig; huxBuilt = sn.hux.built; (sn.hux.checked || []).forEach(i => huxChecked.add(i)); huxFull = sn.hux.full ? {rows: huxCopy(sn.hux.full.rows), step: sn.hux.full.step} : null; }
   g('refCheckRow').classList.remove('hidden');
   builtKey = paramsKey();
-  pvEdit = {id: s.id};
+  pvEdit = {id: s.id, src};
   renderTable(lastHue, lastMaxVal, lastRows, lastSat, lastStep);
   g('addBtn').disabled = false;
   closePreview();
