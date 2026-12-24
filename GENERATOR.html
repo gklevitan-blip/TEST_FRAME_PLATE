@@ -251,7 +251,7 @@
         </div>
       </div>
       <div class="btn-row">
-        <button class="primary" id="buildBtn" onclick="buildTable()">Построить</button>
+        <button class="primary" id="buildBtn" onclick="onBuildClick()">Построить</button>
         <button id="addBtn" onclick="addSet()" disabled>Добавить</button>
         <button id="showBtn" onclick="showResults()" style="margin-left:auto; background:hsl(48 100% 25%); border-color:hsl(48 100% 25%); color:#fff;">Base</button>
       </div>
@@ -1255,6 +1255,7 @@ function confirmResetSToChoice(){
 }
 function undoS(){
   if(!lastRows || !sUndo.length) return;
+  saKeep = null;
   lastRows = sUndo.pop();
   selChecked.clear();
   selUndoDone = false;
@@ -1276,7 +1277,8 @@ function rowWithSat(hue, L, satFrac, maxVal){
 function onSBtn(){
   const on = !selMode;
   if(on && !lastRows) return;
-  selMode = on; selChecked.clear();
+  selMode = on; selChecked.clear(); selUndoDone = false;
+  if(on) selChecked.add(0);
   updateSelUI(); rerenderTable();
 }
 function sOverrideText(rows){
@@ -1406,6 +1408,7 @@ function onSValInput(){
   const sv = +t, gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   const cur = lastRows[i].sOv !== undefined ? lastRows[i].sOv : gen;
   if(cur === sv) return;
+  saKeep = null;
   if(!selUndoDone){ sUndo.push(lastRows.slice()); selUndoDone = true; }
   lastRows = lastRows.map((r, k) => {
     if(k !== i) return r;
@@ -1595,7 +1598,23 @@ function applySANearest(){
   closeSA();
   showToast('S подобраны.');
 }
+// Заданное в SA значение повторяется после «Построить» с новыми L
+let saKeep = null;
+function onBuildClick(){
+  const before = lastRows;
+  buildTable();
+  const k = saKeep;
+  if(!k || !lastRows || lastRows === before) return;
+  if(k.hue !== lastHue || k.mode !== mode){ saKeep = null; return; }
+  if(lastRows.length < 2 || !saRefAvailable()) return;
+  openSA();
+  if(k.step !== null) document.getElementById('saStep').value = k.step;
+  if(k.last !== null) document.getElementById('saLast').value = k.last;
+  runSA();
+  if(document.activeElement) document.activeElement.blur();
+}
 function applySA(picks){
+  if(saCtx) saKeep = {step: saCtx.step, last: saCtx.last, hue: lastHue, mode};
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   sUndo.push(lastRows.slice());
   lastRows = lastRows.map((r, i) => {
@@ -1612,6 +1631,7 @@ function applySA(picks){
 }
 function selectCancel(){
   if(!lastRows || !lastRowsOriginal) return;
+  saKeep = null;
   sUndo = [];
   selMode = false; selChecked.clear(); updateSelUI();
   lastRows = lastRowsOriginal.map(r => ({...r}));
@@ -1643,6 +1663,7 @@ function clearFieldsOnly(){
 }
 function cancelBuild(){
   if(returned) return;
+  saKeep = null;
   pvEdit = null;
   selMode = false; selChecked.clear(); updateSelUI(); huxClear();
   sUndo = []; lastRows = null; lastRowsOriginal = null;
@@ -2745,6 +2766,7 @@ function loadPreview(){
 }
 function clearFirstScreen(){
   const g = id => document.getElementById(id);
+  saKeep = null;
   pvEdit = null;
   selMode = false; selChecked.clear(); sUndo = []; huxClear();
   lastRows = null; lastRowsOriginal = null;
