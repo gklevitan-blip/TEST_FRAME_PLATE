@@ -253,7 +253,7 @@
       <div class="btn-row">
         <button class="primary" id="buildBtn" onclick="buildTable()">Построить</button>
         <button id="addBtn" onclick="addSet()" disabled>Добавить</button>
-        <button id="showBtn" onclick="showResults()" style="margin-left:auto;">Показать</button>
+        <button id="showBtn" onclick="showResults()" style="margin-left:auto; background:hsl(48 100% 25%); border-color:hsl(48 100% 25%); color:#fff;">Base</button>
       </div>
       <div class="btn-row" id="cancelRow">
         <button type="button" id="cancelBuildBtn" onclick="cancelBuild()">Отменить</button>
@@ -611,7 +611,7 @@ try{ showL = localStorage.getItem(SHOW_L_KEY) === '1'; }catch(e){}
 function lNumHtml(r){
   if(!showL) return '';
   const dark = relLum(r.hex) < 0.18;
-  return `<span class="l-num" style="color:${dark ? '#fff' : '#000'}">${r.L}</span>`;
+  return `<span class="l-num" style="color:${dark ? '#fff' : '#000'}; white-space:nowrap">${r.L}${r.sOv !== undefined ? `(S=${r.sOv})` : ''}</span>`;
 }
 function showFloatL(on){
   const b = document.getElementById('floatL');
@@ -1776,7 +1776,23 @@ function copyText(text){
 }
 /* ---------- Одинаковые имена на втором экране ---------- */
 function nameStem(n){ return mode === 'subs' && /_sub$/i.test(n) ? n.slice(0, n.length - SUB_SFX.length) : n; }
-function withExtra(base, extra){ return mode === 'subs' ? nameStem(base) + '_' + extra + SUB_SFX : base + '_' + extra; }
+// Суффикс к суффиксу не добавляется: перед новым номером старые снимаются
+function rootName(n){
+  let s = nameStem(String(n));
+  while(/_\d+$/.test(s) && !/^(Plate|FONT)_\d+$/i.test(s)) s = s.replace(/_\d+$/, '');
+  return s;
+}
+function bySuffix(arr, nameFn){
+  const groups = new Map();
+  arr.forEach(x => {
+    const nm = String(nameFn(x) || ''), root = rootName(nm), key = root ? root.toLowerCase() : x;
+    const m = /^_(\d+)/.exec(nameStem(nm).slice(root.length));
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({x, n: m ? +m[1] : 0});
+  });
+  return [...groups.values()].flatMap(g => g.sort((a, b) => a.n - b.n).map(o => o.x));
+}
+function withExtra(base, extra){ if(/^\d+$/.test(String(extra))) base = rootName(base); return mode === 'subs' ? nameStem(base) + '_' + extra + SUB_SFX : base + '_' + extra; }
 function tailOf(eff, fin){ return nameStem(fin).slice(nameStem(eff).length); }
 function joinTail(nm, tail){ return mode === 'subs' ? nameStem(nm) + (tail || '') + SUB_SFX : nm + (tail || ''); }
 function setEffName(s){ return (s.name ? s.name : fallbackName(s.hue)).trim(); }
@@ -1806,11 +1822,34 @@ function openRename(id){
   document.getElementById('renameModal').classList.remove('hidden');
   inp.focus(); inp.select();
 }
+let renamePvId = null;
+function openPvRename(id){
+  const s = previewItems.find(x => x.id === id);
+  if(!s || s.guest) return;
+  renamePvId = id;
+  const inp = document.getElementById('renameInput');
+  inp.value = pvEffName(s);
+  document.getElementById('renameModal').classList.remove('hidden');
+  inp.focus(); inp.select();
+}
+function finishPvRename(){
+  const s = previewItems.find(x => x.id === renamePvId);
+  let v = document.getElementById('renameInput').value.replace(/[\\\/:*?"<>|]/g, '').trim();
+  if(mode === 'subs' && v) v = subName(v);
+  if(!s || !v || v === pvEffName(s)){ closeRename(); return; }
+  if(previewItems.some(x => x !== s && pvEffName(x).toLowerCase() === v.toLowerCase())){ showToast('Такое имя уже есть.'); return; }
+  s.name = v; s.nameTail = undefined; s.nameManual = true;
+  closeRename();
+  savePreview();
+  renderPreview();
+}
 function closeRename(){
+  renamePvId = null;
   document.getElementById('renameModal').classList.add('hidden');
   renameId = null;
 }
 function finishRename(){
+  if(renamePvId !== null){ finishPvRename(); return; }
   const s = sets.find(x => x.id === renameId);
   if(!s){ closeRename(); return; }
   let v = document.getElementById('renameInput').value.replace(/[\\\/:*?"<>|]/g, '').trim();
@@ -2175,7 +2214,6 @@ function answerAddBase(yes){
   if(r) r(yes);
 }
 async function addSet(){
-  if(returned){ addReturned(); return; }
   if(pvEdit && pvEdit.guest) return;
   if(!lastRows) return;
   const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
@@ -2297,6 +2335,7 @@ function toggleDetail(id){
 }
 
 function renderSets(){
+  sets.splice(0, sets.length, ...bySuffix(sets, setEffName));
   const container = document.getElementById('setsContainer');
   if(!sets.length){
     container.innerHTML = '';
@@ -2312,7 +2351,6 @@ function renderSets(){
     const winAt = Math.min(7, s.rows.length - 1);
     const strip = s.rows.map((r, i) => {
       let inner = '';
-      if(isOpen && i === retAt && !returned) inner += `<span class="ret-icon" onclick="event.stopPropagation(); returnToFirst(${s.id})">↩</span>`;
       if(crIdx !== null && i === winAt) inner += `<span class="cr-win" onclick="event.stopPropagation()"><input type="number" class="cr-inp" step="1" value="${crIdx}" onclick="event.stopPropagation()" oninput="liveCr(${s.id}, this.value)" onchange="setCrRef(${s.id}, this.value)"></span>`;
       return `<div style="background:#${r.hex}">${inner}</div>`;
     }).join('');
@@ -2545,23 +2583,6 @@ function setReturnRowState(open){
   document.getElementById('retCancelBtn').classList.toggle('hidden', !open);
 }
 
-function returnToFirst(id){
-  if(returned) return;
-  const s = sets.find(x => x.id === id);
-  if(!s) return;
-  if(selMode) exitSel();
-  if(huxMode){ huxMode = false; huxChecked.clear(); rerenderTable(); }
-  returned = {id, pre: captureFirstScreen(), open: false, dirty: false, locked: false};
-  pvEdit = null; lastWorkedSetId = id;
-  document.getElementById('resultScreen').classList.add('hidden');
-  document.getElementById('selectScreen').classList.remove('hidden');
-  populateFromSet(s);
-  returned.base = captureContrastUI();
-  lockFirstScreen(true);
-  setReturnRowState(false);
-  document.getElementById('returnRow').classList.remove('hidden');
-  window.scrollTo(0, 0);
-}
 
 function openReturn(){
   if(!returned || returned.open) return;
@@ -2602,23 +2623,6 @@ function exitReturn(){
   document.getElementById('returnRow').classList.add('hidden');
 }
 
-function addReturned(){
-  if(!returned || !returned.open) return;
-  if(returned.dirty){ showToast('Сначала нажмите «Построить».'); return; }
-  const s = sets.find(x => x.id === returned.id);
-  if(!s || !lastRows) return;
-  if(lastHue === s.hue && lastMaxVal === s.maxVal && lastSat === s.sat && rowsEqual(lastRows, s.rows)){
-    showToast('Замены нет.');
-    document.getElementById('addBtn').disabled = true;
-    return;
-  }
-  const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
-  if(sets.some(x => x !== s && x.sig === sig)){
-    showToast('Такой ряд уже есть.');
-    return;
-  }
-  askReplace(s.name ? s.name : fallbackName(s.hue)).then(a => { if(a === 'cancel') return; commitReturn(a === 'yes' ? 'replace' : 'new'); });
-}
 
 async function commitReturn(m){
   const s = returned && sets.find(x => x.id === returned.id);
@@ -2961,6 +2965,7 @@ function pvOrderKey(x){
 function renderPreview(){
   const pvKeys = new Map(previewItems.map(x => [x, pvOrderKey(x)]));
   previewItems.sort((a, b) => (pvKeys.get(a) - pvKeys.get(b)) || pvCompare(a, b) || (a.id - b.id));
+  previewItems.splice(0, previewItems.length, ...bySuffix(previewItems, pvEffName));
   const c = document.getElementById('previewContainer');
   if(!previewItems.length){ c.innerHTML = ''; updatePvSelAll(); return; }
   c.innerHTML = previewItems.map(s => {
@@ -2986,6 +2991,7 @@ function renderPreview(){
         <div class="set-header">
           <input type="checkbox" ${s.selected ? 'checked' : ''} onchange="pvToggleSelect(${s.id}, this.checked)">
           <span class="set-header-text">${header}</span>
+          ${s.guest ? '' : `<button class="del-x" style="font-size:22px;" onclick="openPvRename(${s.id})" title="Поменять имя">✎</button>`}
           <button class="del-x" onclick="pvDelete(${s.id})">✕</button>
         </div>
         <div class="strip" onclick="pvToggle(${s.id})">${strip}</div>
@@ -3070,14 +3076,7 @@ function pvReturnGuest(s){
 // Имя варианта от BASE: не совпадает ни с Base, ни с рядами Preview
 function pvVariantName(src, hue){
   const taken = n => nameTaken(n) || previewItems.some(x => pvEffName(x).toLowerCase() === n.toLowerCase());
-  const eff = (getNameForHue(hue) || fallbackName(hue)).trim();
-  let base = eff;
-  if(Number(hue) === Number(src.hue) && src.name){
-    base = src.name.trim();
-    const m = /^(.*)_\d+$/.exec(nameStem(base));
-    const roots = [nameStem(eff), nameStem(fallbackName(hue))];
-    if(m && roots.includes(m[1])) base = mode === 'subs' ? m[1] + SUB_SFX : m[1];
-  }
+  const base = (getNameForHue(hue) || fallbackName(hue)).trim();
   let n = 1; while(taken(withExtra(base, n))) n++;
   return withExtra(base, n);
 }
