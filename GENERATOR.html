@@ -208,6 +208,7 @@
     opacity:0; transition:opacity .2s ease, transform .2s ease; pointer-events:none; z-index:9999;
   }
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  #saRow > div{min-width:0;} #saRow input{width:100%; min-width:0; box-sizing:border-box;} #saRow label{font-size:12px;}
 </style>
 </head>
 <body>
@@ -503,9 +504,10 @@
 
 <div id="saModal" class="modal-overlay hidden">
   <div class="modal-box" style="max-width:340px;">
-    <div class="row">
+    <div class="row" id="saRow" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:end;">
       <div><label>Шаг контраста</label><input type="text" id="saStep" inputmode="decimal" oninput="document.getElementById('saLast').value=''; saClearErr(); saAutoComma(this, event)" onkeydown="if(event.key==='Enter') runSA()"></div>
-      <div><label>Контраст последней</label><input type="text" id="saLast" inputmode="decimal" oninput="document.getElementById('saStep').value=''; saClearErr()" onkeydown="if(event.key==='Enter') runSA()"></div>
+      <div><label>Контраст End</label><input type="text" id="saLast" inputmode="decimal" oninput="document.getElementById('saStep').value=''; saClearErr()" onkeydown="if(event.key==='Enter') runSA()"></div>
+      <div><label>Контраст Start</label><input type="text" id="saStart" inputmode="decimal" oninput="saClearErr(); saAutoComma(this, event)" onkeydown="if(event.key==='Enter') runSA()"></div>
     </div>
     <div id="saMsg" class="hint hidden" style="margin-top:12px; font-size:13px; color:var(--ink);"></div>
     <div id="saAskRow" class="hidden">
@@ -1439,6 +1441,7 @@ function openSA(){
   document.getElementById('saStep').value = '';
   document.getElementById('saLast').value = '';
   saCtx = null;
+  document.getElementById('saStart').value = saR1(contrastRef(lastRows[0].hex)).toFixed(1);
   saMessage('');
   saButtons('normal');
   document.getElementById('saModal').classList.remove('hidden');
@@ -1549,19 +1552,44 @@ function runSA(){
   const step = saNum('saStep');
   const last = saNum('saLast');
   if((step !== null && isNaN(step)) || (last !== null && isNaN(last))){ showToast('Введите числа, например 0,5.'); return; }
-  if(step === null && last === null){ showToast('Задайте шаг контраста или контраст последней позиции.'); return; }
+  const start = saNum('saStart');
+  if(start !== null && isNaN(start)){ showToast('Введите числа, например 0,5.'); return; }
+  if(step === null && last === null && start === null){ showToast('Задайте контраст.'); return; }
   // взаимная проверка полей: шаг — не двузначный, финиш — не с нуля
   const stepTxt = document.getElementById('saStep').value.trim(), lastTxt = document.getElementById('saLast').value.trim();
   if((step !== null && stepTxt.split(/[.,]/)[0].replace(/^[+-]/, '').length >= 2) || (last !== null && lastTxt.charAt(0) === '0')){
     saMessage('Ошибка ввода');
     return;
   }
-  saMemory = step !== null ? {id: 'saStep', text: document.getElementById('saStep').value} : {id: 'saLast', text: document.getElementById('saLast').value};
+  if(step !== null || last !== null) saMemory = step !== null ? {id: 'saStep', text: document.getElementById('saStep').value} : {id: 'saLast', text: document.getElementById('saLast').value};
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   const sList = [];
   for(let v = 10; v <= 99; v++) sList.push(v);
   if(!sList.includes(gen)) sList.push(gen);
-  saCtx = {rows, step, last, gen, sList, c0: saR1(contrastRef(rows[0].hex)), nextBand: 0.1};
+  // первая позиция: S под заданный Start (или ближайший возможный)
+  let row0 = rows[0], note = '';
+  const cur0 = saR1(contrastRef(row0.hex));
+  if(start !== null && Math.abs(start - cur0) > 1e-9){
+    let best = null;
+    [...sList, 100].forEach(v => {
+      const r = v === gen ? rowWithSat(lastHue, row0.L, lastSat, lastMaxVal) : rowWithSat(lastHue, row0.L, v / 100, lastMaxVal);
+      const c = saR1(contrastRef(r.hex)), d = Math.abs(c - start), far = Math.abs(v - gen);
+      if(!best || d < best.d - 1e-9 || (Math.abs(d - best.d) < 1e-9 && far < best.far)){
+        if(v !== gen) r.sOv = v;
+        best = {r, c, d, far};
+      }
+    });
+    row0 = best.r;
+    if(best.d > 0.05) note = `Start ${start.toFixed(1)} недостижим, взят ${best.c.toFixed(1)}. `;
+  }
+  const keepStart = start !== null && (start !== cur0 || rows[0].sOv !== undefined) ? start : (rows[0].sOv !== undefined ? cur0 : null);
+  saCtx = {rows: [row0, ...rows.slice(1)], step, last, start: keepStart, note, gen, sList, c0: saR1(contrastRef(row0.hex)), nextBand: 0.1};
+  if(step === null && last === null){
+    applySA(rows.slice(1).map(r => r.sOv !== undefined ? r.sOv : gen));
+    closeSA();
+    showToast(note || 'S подобраны.');
+    return;
+  }
   const res = saSimulate(saCtx, 0.05);
   if(res.ask){
     saMessage('Шаг проходит не на всех переходах. Допустить отклонение шага:');
@@ -1588,9 +1616,10 @@ function saFinish(res){
     saButtons('confirm');
     return;
   }
+  const note = saCtx.note || '';
   applySA(res.picks);
   closeSA();
-  showToast(res.stuck ? 'S подобраны, но не на всех переходах шаг выдержан.' : 'S подобраны.');
+  showToast(note + (res.stuck ? 'S подобраны, но не на всех переходах шаг выдержан.' : 'S подобраны.'));
 }
 function applySANearest(){
   if(!saPending) return;
@@ -1608,17 +1637,18 @@ function onBuildClick(){
   if(k.hue !== lastHue || k.mode !== mode){ saKeep = null; return; }
   if(lastRows.length < 2 || !saRefAvailable()) return;
   openSA();
-  if(k.step !== null) document.getElementById('saStep').value = k.step;
-  if(k.last !== null) document.getElementById('saLast').value = k.last;
+  document.getElementById('saStep').value = k.step ?? '';
+  document.getElementById('saLast').value = k.last ?? '';
+  if(k.start !== null && k.start !== undefined) document.getElementById('saStart').value = k.start;
   runSA();
   if(document.activeElement) document.activeElement.blur();
 }
 function applySA(picks){
-  if(saCtx) saKeep = {step: saCtx.step, last: saCtx.last, hue: lastHue, mode};
+  if(saCtx) saKeep = {step: saCtx.step, last: saCtx.last, start: saCtx.start, hue: lastHue, mode};
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   sUndo.push(lastRows.slice());
   lastRows = lastRows.map((r, i) => {
-    if(i === 0) return r;
+    if(i === 0) return saCtx ? saCtx.rows[0] : r;
     const sv = picks[i - 1];
     if(sv === gen) return rowWithSat(lastHue, r.L, lastSat, lastMaxVal);
     const nr = rowWithSat(lastHue, r.L, sv / 100, lastMaxVal);
@@ -2015,7 +2045,7 @@ async function exportToPreview(){
   const payload = {
     type: 'obojm_to_preview',
     kind: kind,
-    families: chosen.map(s => { const i = genFamInfo(s, kind); return {name: i.name, hue: i.hue, params: i.params, list: i.list, maxVal: s.maxVal, sat: s.sat, step: s.step, rows: s.rows, hux: s.hux}; })
+    families: chosen.map(s => { const i = genFamInfo(s, kind); return {name: i.name, hue: i.hue, params: i.params, list: i.list, maxVal: s.maxVal, sat: s.sat, step: s.step, rows: s.rows, hux: s.hux, sa: s.sa}; })
   };
   try{ await copyText(JSON.stringify(payload)); }
   catch(e){ showToast('Не удалось скопировать.'); return; }
@@ -2219,6 +2249,7 @@ function compareSets(a, b){
 function insertSetSorted(newSet){
   let idx = sets.findIndex(s => compareSets(newSet, s) < 0);
   if(idx === -1) idx = sets.length;
+  newSet.sa = saKeep ? {...saKeep} : null;
   sets.splice(idx, 0, newSet);
 }
 
@@ -2828,7 +2859,7 @@ async function sendToPreview(){
   let focusId = existing ? existing.id : null;
   const mk = (id, name) => ({
     id, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
-    rows: lastRows.map(r => ({...r})), name, sig, selected: false, snap: pvSnap()
+    rows: lastRows.map(r => ({...r})), name, sig, selected: false, snap: pvSnap(), sa: saKeep ? {...saKeep} : null
   });
   const fromGuest = (!fromReturn && pvEdit && pvEdit.guest) ? pvEdit : null;
   if(fromGuest){
@@ -3051,9 +3082,13 @@ function pvRevert(){
   pvApply(src);
   window.scrollTo(0, y);
 }
+function pvRestoreSA(s){
+  const sa = s.guest ? s.data && s.data.sa : s.sa;
+  saKeep = sa ? {...sa, hue: lastHue, mode} : null;
+}
 function pvApply(s){
   const src = JSON.parse(JSON.stringify(s));
-  if(s.guest){ pvReturnGuest(s); pvEdit.src = src; document.getElementById('revertBtn').disabled = false; return; }
+  if(s.guest){ pvReturnGuest(s); pvRestoreSA(s); pvEdit.src = src; document.getElementById('revertBtn').disabled = false; return; }
   pvEdit = null;
   const g = e => document.getElementById(e);
   const sn = s.snap;
@@ -3077,6 +3112,7 @@ function pvApply(s){
   renderTable(lastHue, lastMaxVal, lastRows, lastSat, lastStep);
   g('addBtn').disabled = false;
   closePreview();
+  pvRestoreSA(s);
 }
 function rowsKey(rows){ return rows.map(r => r.hex + ':' + r.L).join(','); }
 // Образ BASE на первый экран: сам ряд в Preview не меняется, «Добавить» не активна
@@ -3153,7 +3189,7 @@ function processPvImport(text){
     const rows = guestRows(f);
     if(!rows.length) return;
     const sig = 'g|' + String(f.name).toLowerCase() + '|' + rows.map(r => r.hex + ':' + r.L).join(',');
-    const data = Array.isArray(f.rows) ? {maxVal: f.maxVal, sat: f.sat, step: f.step, rows: f.rows, hux: f.hux} : undefined;
+    const data = Array.isArray(f.rows) ? {maxVal: f.maxVal, sat: f.sat, step: f.step, rows: f.rows, hux: f.hux, sa: f.sa} : undefined;
     const old = previewItems.find(x => x.sig === sig);
     if(old){ if(data) old.data = data; return; }
     previewItems.push({id: previewNextId++, guest: true, data, name: String(f.name || ''), hue: Number(f.hue), paramsText: String(f.params || ''), rows, sig, selected: false});
@@ -3276,7 +3312,7 @@ async function processBaseImport(text){
 function pvDownloadTxt(){
   const chosen = previewItems.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
-  const fname = s => (s.name ? s.name : fallbackName(s.hue)) + '.txt';
+  const fname = s => (s.name ? s.name : fallbackName(s.hue)) + (s.guest ? '_BASE' : '') + '.txt';
   const done = () => { chosen.forEach(s => { s.selected = false; }); savePreview(); renderPreview(); };
   if(chosen.length === 1){ triggerDownload(fname(chosen[0]), rowsToText(chosen[0].rows)); done(); return; }
   if(typeof JSZip === 'undefined'){
