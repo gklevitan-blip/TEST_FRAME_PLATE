@@ -583,6 +583,10 @@
   #fgBackFsBtn { width:44px; padding:0; }
   #fgBackFsBtn svg { width:30px; height:14px; display:block; }
   #fsLBtn { position:absolute; right:0; bottom:calc(100% + 28px); white-space:nowrap; }
+  #fsStepBtn { display:none; position:absolute; right:14px; top:56%; width:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
+  .stage.fs-mode #fsStepBtn { display:flex; }
+  .stage.fs-mode.blk-multi #fsStepBtn { top:calc(56% + 62px); }
+  #fsStepBtn svg { width:30px; height:14px; display:block; }
   .blk-chk { display:none; position:absolute; right:16px; top:15px; width:24px; height:24px; padding:0; box-sizing:border-box;
     border:1px solid #8a8a8a; border-radius:4px; background:var(--panel-bg); color:var(--panel-bg); cursor:pointer; z-index:2;
     align-items:center; justify-content:center; font-size:18px; line-height:1; }
@@ -623,6 +627,7 @@
           <button id="closeFullscreenBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">✕ Свернуть</button>
           <button id="addToListFsBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">＋ Добавить</button>
         </div>
+        <button type="button" id="fsStepBtn" class="fs-tbtn" aria-label="Следующий цвет"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h26M22 2l6 5-6 5"/></svg></button>
         <div id="fsPrevTools">
           <button type="button" id="fsLBtn" class="fs-tbtn">L=</button>
           <button type="button" id="fgBackFsBtn" class="fs-tbtn"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H27M8 2L3 7L8 12M22 2L27 7L22 12"/></svg></button>
@@ -919,6 +924,7 @@ function saveState(){
 }
 
 let state = loadState();
+[...state.frames, state.placeholderSettings, state.lastSizing].forEach(o => { if (o) o.plashkaOpacity = HARDCODED_SIZING_DEFAULTS.plashkaOpacity; });
 // Force-apply a new hardcoded sizing default exactly once when it changes (see
 // SIZING_DEFAULTS_VERSION above). Only touches the "what a NEW/placeholder frame
 // starts at" values — never touches sizing already saved on existing photo frames.
@@ -1171,6 +1177,14 @@ function pickFgSwatch(idx){
   f.fgCustomHex = null;
   syncFgUI(); updateStage(); saveState();
 }
+document.getElementById("fsStepBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const f = activeFrame();
+  const data = f.fgPrev ? (PREVIEW.on && PREVIEW.data) : DATA.text;
+  const fam = data && data[f.fgFamily];
+  if (!fam) return;
+  pickFgSwatch(f.fgCustomHex ? 0 : (clampIndex(f.fgIndex, fam.list.length) + 1) % fam.list.length);
+});
 function setBgFamily(name){
   const f = activeFrame();
   f.bgFamily = name;
@@ -1184,6 +1198,7 @@ function setFgFamily(name){
   fgRemember(f);
   f.fgFamily = name;
   f.fgPrev = !!PREVIEW.on;
+  if (name !== f.fgFamily || f.fgPrev !== !!PREVIEW.on) f.fgIndex = 0;
   f.fgIndex = clampIndex(f.fgIndex, fam.list.length);
   f.fgCustomHex = null;
   syncFgUI(); updateStage(); saveState();
@@ -1556,7 +1571,7 @@ document.addEventListener("keydown", (e) => {
   stage.addEventListener("touchstart", (e) => {
     tracking = false;
     if (!isFsMode() || e.touches.length !== 1) return;
-    if (e.target.closest("#stageTitle, .fs-color-controls, #fsActionsWrap, #fsPrevTools")) return;
+    if (e.target.closest("#stageTitle, .fs-color-controls, #fsActionsWrap, #fsPrevTools, #fsStepBtn")) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
     tracking = true;
   }, { passive: true });
@@ -1985,7 +2000,7 @@ function shiftFamilies(dir){
     const i = (sn.fgFamily && !sn.fgCustomHex && !!sn.fgPrev === !!PREVIEW.on) ? names.indexOf(sn.fgFamily) : -1;
     const j = i < 0 ? (dir > 0 ? 0 : names.length - 1) : (i + dir + names.length) % names.length;
     const nm = names[j];
-    return Object.assign({}, sn, { fgFamily: nm, fgPrev: !!PREVIEW.on, fgIndex: clampIndex(sn.fgIndex, fam(nm).list.length), fgCustomHex: null });
+    return Object.assign({}, sn, { fgFamily: nm, fgPrev: !!PREVIEW.on, fgIndex: 0, fgCustomHex: null });
   };
   const stage = document.getElementById("stage");
   const slotEl = k => k === 0 ? document.getElementById("fgFsPanel") : BLK.cmp[k - 1].blk;
@@ -2172,8 +2187,9 @@ function turnOffPreview(){
   allFrames().forEach(freezeFg);
   BLK.snaps.forEach(s => { if (s) freezeFg(s); });
   PREVIEW.on = false; PREVIEW.data = null; PREVIEW.names = [];
+  [...allFrames(), state.lastSizing].forEach(o => { if (o) o.plashkaOpacity = HARDCODED_SIZING_DEFAULTS.plashkaOpacity; });
   syncPreviewBtns();
-  buildSelects(); syncFgUI(); updateStage(); saveState();
+  buildSelects(); syncFgUI(); syncOpacityUI(); applyPlashkaColor(); updateStage(); saveState();
 }
 function sortPreviewNames(){
   PREVIEW.names = Object.keys(PREVIEW.data).sort((a, b) => {
