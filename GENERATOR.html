@@ -47,8 +47,6 @@
   .row{display:flex; gap:10px; flex-wrap:wrap;}
   .s-btn{padding:7px 0; width:32px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; border-radius:8px; background:var(--accent); border-color:var(--accent); color:#fff;}
   .s-btn.on{box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--accent);}
-  .s-btn.hux{width:44px; background:#e5484d; border-color:#e5484d;}
-  .s-btn.hux.on{box-shadow:0 0 0 2px var(--panel), 0 0 0 4px #e5484d;}
   .split-lab{display:flex; gap:0;}
   .split-lab label{flex:1 1 0; min-width:0;}
   .split{display:flex;}
@@ -150,10 +148,9 @@
   #pvcRestore{position:absolute; left:0; top:6px; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center;}
   #pvcContainer.no-info .set-header{display:none;}
   #pvcContainer.no-info .set-block{margin-bottom:38px;}
-  #pvcContainer.no-info .strip{cursor:grab;}
-  #pvcContainer .strip{cursor:default; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
-  #pvcContainer .set-block.pvc-drag{position:relative; z-index:20; opacity:.85;}
-  #pvcContainer .set-block.pvc-over .strip{outline:3px solid var(--accent); outline-offset:2px;}
+  #pvcContainer .strip{cursor:grab; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
+  #pvcContainer.pvc-moving .set-block{transition:transform .15s;}
+  #pvcContainer.pvc-moving .set-block.pvc-drag{position:relative; z-index:20; opacity:.85; transition:none;}
   .edited-param{border:1px solid var(--accent); border-radius:4px; padding:0 4px;}
   .src-badge{border:1px solid; border-radius:4px; padding:0 4px; margin-right:6px; font-size:13px; font-family:ui-monospace,Menlo,monospace; color:#ccc;}
   .src-base{border-color:#e5484d;}
@@ -343,12 +340,12 @@
     <div id="refCheckRow" class="hint hidden" style="margin-top:10px; display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap;">
       <div id="selBox" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
         <span id="sTools" style="display:contents;">
-        <span style="display:flex; align-items:center; gap:16px; margin-right:8px;">
+        <span style="display:flex; align-items:center; gap:16px;">
         <button type="button" id="sBtn" class="s-btn" onclick="onSBtn()">S</button>
         <input type="number" id="sVal" class="hidden" oninput="onSValInput()" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
         </span>
         <button type="button" id="saBtn" style="padding:7px 10px; background:var(--ok-green); border-color:var(--ok-green); color:#fff;" onclick="openSA()" disabled>SA</button>
-        <button type="button" id="undoSBtn" style="padding:7px 10px;" onclick="undoS()" disabled>Отменить</button>
+        <button type="button" id="endCBtn" style="padding:7px 10px; background:hsl(48 80% 50%); border-color:hsl(48 80% 50%); color:#000;" onclick="openEndC()" disabled>End C°</button>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
         </span>
         <button type="button" id="toPreviewBtn" style="padding:7px 10px; margin-left:8px;" onclick="sendToPreview()" disabled>В Preview</button>
@@ -367,12 +364,6 @@
         </label>
         <input type="number" id="fontIdx" value="1" min="1" step="1" style="width:56px;" oninput="onPlateChange()" onchange="normalizeFontIdx()">
       </div>
-    </div>
-    <div id="huxRow" class="hidden" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--line); display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-      <button type="button" id="huxBtn" class="s-btn hux" onclick="onHuxBtn()">Hux</button>
-      <input type="text" id="huxCount" readonly tabindex="-1" style="width:40px; height:40px; padding:0; text-align:center;">
-      <button type="button" id="huxBuildBtn" class="primary" style="padding:7px 10px;" onclick="huxAssemble()">Собрать</button>
-      <button type="button" id="huxResetBtn" style="padding:7px 10px;" onclick="huxReset()">Сброс</button>
     </div>
   </div>
   <div style="display:flex; justify-content:space-between; margin-top:10px;">
@@ -530,6 +521,17 @@
       <button type="button" onclick="closeSA()">Отмена</button>
       <button type="button" id="saNearBtn" class="hidden" onclick="applySANearest()">Применить</button>
       <button type="button" id="saRunBtn" class="primary" onclick="runSA()">Применить</button>
+    </div>
+  </div>
+</div>
+
+<div id="endCModal" class="modal-overlay hidden">
+  <div class="modal-box" style="max-width:260px;">
+    <label>End C°</label>
+    <input type="text" id="endCVal" inputmode="decimal" onkeydown="if(event.key==='Enter') runEndC()">
+    <div class="btn-row" style="justify-content:space-between;">
+      <button type="button" onclick="closeEndC()">Отмена</button>
+      <button type="button" class="primary" onclick="runEndC()">Применить</button>
     </div>
   </div>
 </div>
@@ -1064,8 +1066,7 @@ function buildTable(){
   }
 
   selMode = false; selChecked.clear(); updateSelUI();
-  huxClear();
-  huxElig = mode === 'fonts' && count > HUX_DEFAULT_COUNT;
+ 
   lastRowsOriginal = rows;
   lastRows = rows;
   sUndo = [];
@@ -1245,16 +1246,15 @@ function saRefAvailable(){
 }
 function updateSAUI(){
   const b = document.getElementById('saBtn');
-  if(b) b.disabled = !lastRows || lastRows.length < 2 || !saRefAvailable() || (!!returned && !returned.open) || sLocked();
+  if(b) b.disabled = !lastRows || lastRows.length < 2 || !saRefAvailable() || (!!returned && !returned.open);
 }
 function updateSUndoUI(){
   updateSAUI();
-  updateHuxUI();
   if(returned && !returned.open) return;
-  const u = document.getElementById('undoSBtn'), r = document.getElementById('resetSBtn'), p = document.getElementById('toPreviewBtn');
+  const u = document.getElementById('endCBtn'), r = document.getElementById('resetSBtn'), p = document.getElementById('toPreviewBtn');
   const anyOv = !!lastRows && lastRows.some(x => x.sOv !== undefined);
-  if(u) u.disabled = !sUndo.length;
-  if(r) r.disabled = !(sUndo.length || anyOv);
+  if(u) u.disabled = !lastRows || lastRows.length < 2;
+  if(r) r.disabled = !(sUndo.length || anyOv || (endBack && endBack.now === lastRowsOriginal));
   if(p) p.disabled = !lastRows || (!!returned && (!returned.open || returned.dirty));
 }
 function askResetS(){
@@ -1273,15 +1273,6 @@ function confirmResetSToChoice(){
     el.value = saMemory.text;
     el.focus(); el.select();   // прежнее значение на виду; ввод нового заменяет его
   }
-}
-function undoS(){
-  if(!lastRows || !sUndo.length) return;
-  saKeep = null;
-  lastRows = sUndo.pop();
-  selChecked.clear();
-  selUndoDone = false;
-  document.getElementById('sVal').value = '';
-  rerenderTable();
 }
 function updateSelUI(){
   const c = document.getElementById('sBtn');
@@ -1323,84 +1314,6 @@ function reapplyOv(oldRows, newRows, hue, maxVal){
     nr.sOv = ov;
     return nr;
   });
-}
-/* ---------- Hux: выбор конкретных значений в ряду без шага ---------- */
-const HUX_DEFAULT_COUNT = 8; // «Кол-во позиций» по умолчанию (Fonts)
-let huxElig = false;   // позиций построено больше, чем по умолчанию
-let huxBuilt = false;  // «Собрать» выполнен: в таблице только выбранные значения
-let huxMode = false;   // идёт выбор значений
-let huxFull = null;    // {rows, step} — полный ряд до «Собрать»
-const huxChecked = new Set();
-function huxCopy(rows){ return rows.map(r => ({...r})); }
-function huxClear(){
-  huxElig = false; huxBuilt = false; huxMode = false; huxFull = null; huxChecked.clear();
-}
-function sLocked(){ return huxElig && !huxBuilt; }
-function updateHuxUI(){
-  const g = id => document.getElementById(id);
-  const row = g('huxRow');
-  if(!row) return;
-  const on = huxElig && !!lastRows;
-  const inactive = !!returned && !returned.open;
-  row.classList.toggle('hidden', !on);
-  g('huxBtn').classList.toggle('on', huxMode);
-  g('huxCount').value = huxChecked.size;
-  g('huxBtn').disabled = !on || huxBuilt || inactive;
-  g('huxBuildBtn').disabled = !on || huxBuilt || inactive;
-  g('huxResetBtn').disabled = !on || inactive;
-  const sb = g('sBtn');
-  if(on && !huxBuilt){
-    sb.disabled = true; sb.dataset.hl = '1';
-  } else if(sb.dataset.hl){
-    delete sb.dataset.hl; sb.disabled = false;
-  }
-}
-function onHuxBtn(){
-  if(!huxElig || huxBuilt || !lastRows) return;
-  huxMode = !huxMode;
-  updateHuxUI(); rerenderTable();
-}
-function toggleHux(i){
-  if(!huxMode || huxBuilt || !lastRows) return;
-  if(huxChecked.has(i)) huxChecked.delete(i); else huxChecked.add(i);
-  rerenderTable();
-}
-function huxAssemble(){
-  if(!huxElig || huxBuilt || !lastRows) return;
-  const n = huxChecked.size;
-  if(!n){ showToast('Отметьте хотя бы одну позицию.'); return; }
-  huxFull = {rows: huxCopy(lastRows), step: lastStep};
-  lastRows = lastRows.filter((r, i) => huxChecked.has(i)).map(r => ({...r}));
-  lastRowsOriginal = huxCopy(lastRows);
-  lastStep = null; lastStepOriginal = null;
-  huxBuilt = true; huxMode = false;
-  sUndo = [];
-  rerenderTable();
-}
-function huxReset(){
-  if(!huxElig || !lastRows) return;
-  if(huxBuilt){
-    if(sUndo.length || lastRows.some(r => r.sOv !== undefined)){ showToast('Сначала сбросьте правки S.'); return; }
-    lastRows = huxCopy(huxFull.rows);
-    lastRowsOriginal = huxCopy(huxFull.rows);
-    lastStep = huxFull.step; lastStepOriginal = huxFull.step;
-    huxFull = null; huxBuilt = false;
-    if(huxChecked.size) huxMode = true;
-    rerenderTable();
-  }
-}
-// Для сохранения вместе с рядом: полный ряд до «Собрать» (только если «Собрать» выполнен)
-function huxSaveObj(){
-  return huxBuilt && huxFull ? {rows: huxCopy(huxFull.rows), step: huxFull.step} : undefined;
-}
-// Восстановление состояния Hux у ряда, возвращённого на первый экран
-function huxRestoreFrom(h, rows){
-  huxClear();
-  if(!h || !Array.isArray(h.rows)) return;
-  if(!rows.every(r => h.rows.some(x => x.L === r.L))) return; // ряд изменён на втором экране — Hux не применим
-  huxElig = true; huxBuilt = true;
-  huxFull = {rows: huxCopy(h.rows), step: h.step};
-  rows.forEach(r => huxChecked.add(h.rows.findIndex(x => x.L === r.L)));
 }
 function rerenderTable(){
   if(lastRows) renderTable(lastHue, lastMaxVal, lastRows, lastSat, lastStep);
@@ -1678,8 +1591,104 @@ function applySA(picks){
   document.getElementById('sVal').value = '';
   rerenderTable();
 }
+/* ---------- End C°: перебор финального L под заданный финальный C° ---------- */
+let endBack = null;   // ряд до End C° (для «Сброс»)
+function openEndC(){
+  if(!lastRows || lastRows.length < 2) return;
+  document.getElementById('endCVal').value = '';
+  document.getElementById('endCModal').classList.remove('hidden');
+  document.getElementById('endCVal').focus();
+}
+function closeEndC(){ document.getElementById('endCModal').classList.add('hidden'); }
+function runEndC(){
+  const target = Number(document.getElementById('endCVal').value.trim().replace(',', '.'));
+  if(!(target > 0)){ showToast('Введите число.'); return; }
+  closeEndC();
+  const found = findEndC(target);
+  if(!found){ showToast('Подобрать не удалось.'); return; }
+  applyEndC(found);
+  const got = 'C° ' + found.C.toFixed(1);
+  showToast(found.miss ? got + ', контраст не выдержан.' : got);
+}
+function findEndC(target){
+  const cur = lastRows, n = cur.length, row0 = cur[0], start = row0.L;
+  const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
+  const sa = saKeep && saRefAvailable() && (saKeep.step !== null || saKeep.last !== null) ? saKeep : null;
+  const at = (L, sv) => sv === gen ? rowWithSat(lastHue, L, lastSat, lastMaxVal) : rowWithSat(lastHue, L, sv / 100, lastMaxVal);
+  let cand = [];
+  for(let endL = 0; endL <= 255; endL++){
+    if((endL - start) * rowDir() < n - 1) continue;
+    const fixed = cur[n-1].sOv !== undefined ? cur[n-1].sOv : gen;
+    const ends = (sa ? [10, 99, gen] : [fixed]).map(v => at(endL, v).C);
+    cand.push({endL, far: Math.max(0, Math.min(...ends) - target, target - Math.max(...ends))});
+  }
+  if(!cand.length) return null;
+  const nearest = Math.min(...cand.map(c => c.far));
+  cand = cand.filter(c => c.far <= nearest + 1);
+  const sList = [];
+  for(let v = 10; v <= 99; v++) sList.push(v);
+  if(!sList.includes(gen)) sList.push(gen);
+  let best = null;
+  cand.forEach(({endL}) => {
+    const step = Number(((endL - start) * rowDir() / (n - 1)).toFixed(2));
+    const base = buildRows(lastHue, start, step, n, lastMaxVal, lastSat);
+    if(base.length !== n) return;
+    let picks, miss = 0, band = 0;
+    if(sa){
+      const ctx = {rows: [row0, ...base.slice(1)], step: sa.step, last: sa.last, gen, sList, c0: saR1(contrastRef(row0.hex))};
+      let res = saSimulate(ctx, 0.05);
+      if(res.ask){ band = 1; res = saSimulate(ctx, 0.1, 0); }
+      if(res.ask){ band = 2; res = saSimulate(ctx, 0.2, 0); }
+      picks = res.picks;
+      if(res.stuck) band = 3;
+      if(sa.last !== null && Math.abs(res.lastC - sa.last) > 0.15) miss = 1;
+    } else {
+      picks = cur.slice(1).map(r => r.sOv !== undefined ? r.sOv : gen);
+    }
+    const rows = base.map((r, i) => {
+      if(i === 0) return {...row0};
+      const sv = picks[i - 1];
+      if(sv === gen) return r;
+      const nr = rowWithSat(lastHue, r.L, sv / 100, lastMaxVal);
+      nr.sOv = sv;
+      return nr;
+    });
+    const C = rows[n-1].C, err = Math.abs(C - target);
+    const drop = picks.reduce((a, v) => a + Math.max(0, gen - v), 0);
+    const key = [miss, err <= 0.5 ? 0 : err, band, Math.max(0, gen - picks[n-2]), drop, err];
+    const k = key.findIndex((v, i) => best && Math.abs(v - best.key[i]) > 1e-9);
+    if(!best || (k >= 0 && key[k] < best.key[k])) best = {key, rows, base, step, endL, C, miss};
+  });
+  return best;
+}
+function applyEndC(f){
+  const el = id => document.getElementById(id);
+  if(!endBack || endBack.now !== lastRowsOriginal){
+    endBack = {orig: lastRowsOriginal, step: lastStepOriginal, fields: ['genStep','genEndL','genEndC'].map(id => [id, el(id).value])};
+  }
+  el('genEndC').value = '';
+  el('genEndL').value = f.endL;
+  autoWrite('genStep', f.step);
+  endBack.now = lastRowsOriginal = f.base;
+  lastStep = lastStepOriginal = f.step;
+  lastRows = f.rows;
+  sUndo = [];
+  selChecked.clear(); selUndoDone = false;
+  el('sVal').value = '';
+  if(returned){ returned.dirty = false; builtKey = paramsKey(); }
+  rerenderTable();
+  updateBuildBtn();
+}
 function selectCancel(){
   if(!lastRows || !lastRowsOriginal) return;
+  if(endBack && endBack.now === lastRowsOriginal){
+    lastRowsOriginal = endBack.orig;
+    lastStepOriginal = endBack.step;
+    endBack.fields.forEach(([id, v]) => { document.getElementById(id).value = v; });
+    endBack = null;
+    if(returned) builtKey = paramsKey();
+    updateBuildBtn();
+  }
   saKeep = null;
   sUndo = [];
   selMode = false; selChecked.clear(); updateSelUI();
@@ -1688,7 +1697,7 @@ function selectCancel(){
   rerenderTable();
 }
 
-/* ---------- «Построить» / «Отменить» ---------- */
+/* ---------- «Построить» ---------- */
 let builtKey = null;
 function paramsKey(){
   return ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat'].map(id => document.getElementById(id).value).join('|');
@@ -1714,7 +1723,7 @@ function cancelBuild(){
   if(returned) return;
   saKeep = null;
   pvEdit = null;
-  selMode = false; selChecked.clear(); updateSelUI(); huxClear();
+  selMode = false; selChecked.clear(); updateSelUI();
   sUndo = []; lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
   document.getElementById('genOut').innerHTML = '';
@@ -1732,8 +1741,6 @@ function renderTable(hue, maxVal, rows, sat, step){
   rows.forEach((r, i) => {
     const sw = selMode
       ? `<span class="swatch sel${selChecked.has(i) ? ' on' : ''}" style="background:#${r.hex}" onclick="toggleSel(${i}, this)"></span>`
-      : huxMode
-      ? `<span class="swatch sel${huxChecked.has(i) ? ' on' : ''}" style="background:#${r.hex}" onclick="toggleHux(${i})"></span>`
       : `<span class="swatch" style="background:#${r.hex}"></span>`;
     html += `<tr><td>${i+1}</td>` + (anyS ? `<td class="sv">${r.sOv !== undefined ? 'S' + r.sOv : ''}</td>` : '') + `<td>${sw}</td><td>${r.hex}</td><td>${r.L}</td><td>${r.real.toFixed(1)}</td><td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
   });
@@ -2309,7 +2316,7 @@ async function addSet(){
   }
   const newId = nextId++;
   lastWorkedSetId = newId;
-  insertSetSorted({id: newId, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows: lastRows, hux: huxSaveObj(), selected:false, sig, name: tail ? fin : nm0, nameTail: tail || undefined, isNew:true});
+  insertSetSorted({id: newId, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows: lastRows, selected:false, sig, name: tail ? fin : nm0, nameTail: tail || undefined, isNew:true});
   saveSets();
   renderSets();
   clearFirstScreen();
@@ -2552,7 +2559,6 @@ function captureFirstScreen(){
     rowHidden: g('refCheckRow').classList.contains('hidden'),
     genOut: g('genOut').innerHTML, addDis: g('addBtn').disabled,
     lastRows, lastRowsOriginal, lastHue, lastMaxVal, lastSat, lastStep, lastStepOriginal, lastFontIdx, lastPlateIdx, builtKey, sUndo: sUndo.slice(), pvEdit,
-    hux: {elig: huxElig, built: huxBuilt, checked: [...huxChecked], full: huxFull ? {rows: huxCopy(huxFull.rows), step: huxFull.step} : null},
     autoFill: JSON.parse(JSON.stringify(autoFill))
   };
 }
@@ -2567,8 +2573,7 @@ function restoreFirstScreen(pre){
   lastStep = pre.lastStep; lastStepOriginal = pre.lastStepOriginal;
   lastFontIdx = pre.lastFontIdx; lastPlateIdx = pre.lastPlateIdx;
   builtKey = pre.builtKey; pvEdit = pre.pvEdit || null;
-  huxClear();
-  if(pre.hux){ huxElig = pre.hux.elig; huxBuilt = pre.hux.built; (pre.hux.checked || []).forEach(i => huxChecked.add(i)); huxFull = pre.hux.full ? {rows: huxCopy(pre.hux.full.rows), step: pre.hux.full.step} : null; }
+ 
   updateBuildBtn();
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
   Object.assign(autoFill, pre.autoFill);
@@ -2617,7 +2622,6 @@ function populateFromSet(s){
   lastHue = s.hue; lastMaxVal = s.maxVal; lastSat = s.sat;
   lastStep = s.step; lastStepOriginal = s.step;
   selMode = false; selChecked.clear(); updateSelUI();
-  huxRestoreFrom(s.hux, s.rows);
   builtKey = paramsKey();
   resetFontIdxToDefault();
   resetPlateIdxToDefault();
@@ -2719,7 +2723,7 @@ async function commitReturn(m){
     if(!returned || !sets.includes(s)) return;
   }
   const base = {
-    hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows, hux: huxSaveObj(), selected: false,
+    hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep, rows, selected: false,
     sig, name, nameTail, editedStartC: flagStart, editedEndC: flagEnd
   };
   if(m === 'replace'){
@@ -2738,7 +2742,6 @@ async function commitReturn(m){
 }
 
 document.getElementById('selectScreen').addEventListener('input', e => {
-  if(huxChecked.size && ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat'].includes(e.target.id)){ huxChecked.clear(); rerenderTable(); }
   if(e.target.id === 'genEndL') document.getElementById('genEndC').value = '';
   if(e.target.id === 'genEndC') document.getElementById('genEndL').value = '';
   if(returned && returned.open){
@@ -2818,7 +2821,7 @@ function clearFirstScreen(){
   const g = id => document.getElementById(id);
   saKeep = null;
   pvEdit = null;
-  selMode = false; selChecked.clear(); sUndo = []; huxClear();
+  selMode = false; selChecked.clear(); sUndo = [];
   lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
@@ -2843,7 +2846,6 @@ function pvSnap(){
   return {
     vals, fontChk: g('fontChk').checked,
     lastRowsOriginal: lastRowsOriginal.map(r => ({...r})), lastStepOriginal,
-    hux: {elig: huxElig, built: huxBuilt, checked: [...huxChecked], full: huxFull ? {rows: huxCopy(huxFull.rows), step: huxFull.step} : null},
     sUndo: sUndo.map(a => a.map(r => ({...r}))),
     lastFontIdx, lastPlateIdx, autoFill: JSON.parse(JSON.stringify(autoFill))
   };
@@ -2871,7 +2873,6 @@ async function sendToPreview(){
   if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
   const fromReturn = !!returned;
   if(selMode){ selMode = false; selChecked.clear(); updateSelUI(); }
-  if(huxMode){ huxMode = false; huxChecked.clear(); rerenderTable(); }
   const sig = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
   const edit = (!fromReturn && pvEdit) ? (previewItems.find(x => x.id === pvEdit.id && !x.guest) || null) : null;
   const existing = previewItems.find(x => !x.guest && x.sig === sig) || null;
@@ -2958,8 +2959,7 @@ function openPreview(focusId){
   if(fid !== null && fid !== undefined) scrollToEl('pvblock-' + fid);
 }
 function closePreview(){
-  pvcIds = [];
-  pvcSetInfo(true);
+  pvcReset();
   document.getElementById('previewScreen').classList.add('hidden');
   document.getElementById('pvFloatClose').classList.add('hidden');
   showFloatL(false);
@@ -3040,16 +3040,38 @@ function pvOrderKey(x){
 let pvcIds = [];
 let pvcScrollY = 0;
 let pvcInfoOn = true;
-function pvcHue(s){ return isNaN(s.hue) ? 9999 : Number(s.hue); }
+let pvcExpanded = new Set();
+let pvcCr = {};
 function pvcItem(id){ return previewItems.find(x => x.id === id); }
+function pvcPos(id){ return previewItems.findIndex(x => x.id === id); }
+// группа по названию и номер суффикса (_1, _2, _3…) — те же правила, что в bySuffix
+function pvcSfx(id){
+  const nm = String(pvEffName(pvcItem(id)) || ''), root = rootName(nm);
+  const m = /^_(\d+)/.exec(nameStem(nm).slice(root.length));
+  return {key: root ? root.toLowerCase() : 'id' + id, n: m ? +m[1] : 0};
+}
+// внутри одного названия — по суффиксам, на тех же местах
+function pvcFixSfx(){
+  const groups = new Map();
+  pvcIds.forEach((id, at) => {
+    const f = pvcSfx(id);
+    if(!groups.has(f.key)) groups.set(f.key, []);
+    groups.get(f.key).push({id, at, n: f.n});
+  });
+  groups.forEach(g => {
+    const places = g.map(x => x.at);
+    g.sort((a, b) => a.n - b.n).forEach((x, k) => { pvcIds[places[k]] = x.id; });
+  });
+}
 function pvcOpen(){
   pvcIds = pvcIds.filter(id => pvcItem(id));
-  const fresh = previewItems.filter(x => x.selected && !pvcIds.includes(x.id)).sort((a, b) => pvCompare(a, b) || (a.id - b.id));
+  const fresh = previewItems.filter(x => x.selected && !pvcIds.includes(x.id));
   if(!pvcIds.length && !fresh.length){ showToast('Отметьте семейства галочкой.'); return; }
   fresh.forEach(x => {
-    const at = pvcIds.findIndex(id => pvcHue(pvcItem(id)) > pvcHue(x));
+    const at = pvcIds.findIndex(id => pvcPos(id) > pvcPos(x.id));
     if(at === -1) pvcIds.push(x.id); else pvcIds.splice(at, 0, x.id);
   });
+  pvcFixSfx();
   pvcScrollY = window.scrollY;
   document.getElementById('previewScreen').classList.add('hidden');
   document.getElementById('pvFloatClose').classList.add('hidden');
@@ -3067,7 +3089,8 @@ function pvcBack(){
   window.scrollTo(0, pvcScrollY);
 }
 function pvcAddMore(){ pvcBack(); }
-function pvcClose(){ previewItems.forEach(x => x.selected = false); savePreview(); pvcIds = []; pvcSetInfo(true); pvcBack(); }
+function pvcReset(){ pvcIds = []; pvcExpanded = new Set(); pvcCr = {}; pvcSetInfo(true); }
+function pvcClose(){ previewItems.forEach(x => x.selected = false); savePreview(); pvcReset(); pvcBack(); }
 function pvcSetInfo(on){
   pvcInfoOn = on;
   document.getElementById('pvcContainer').classList.toggle('no-info', !on);
@@ -3075,22 +3098,52 @@ function pvcSetInfo(on){
 }
 function pvcToggleInfo(){ pvcSetInfo(!pvcInfoOn); }
 function pvcRestoreOrder(){
-  pvcIds.sort((a, b) => pvCompare(pvcItem(a), pvcItem(b)) || (a - b));
+  pvcIds.sort((a, b) => pvcPos(a) - pvcPos(b));
+  pvcFixSfx();
   pvcRender();
 }
 function pvcRemove(id){
   pvcIds = pvcIds.filter(x => x !== id);
+  pvcExpanded.delete(id); delete pvcCr[id];
   const s = pvcItem(id);
   if(s){ s.selected = false; savePreview(); }
   pvcRender();
 }
+function pvcToggle(id){
+  if(pvcExpanded.has(id)){ pvcExpanded.delete(id); delete pvcCr[id]; } else pvcExpanded.add(id);
+  pvcRender();
+}
+function pvcCrDef(){
+  const ri = crRefInfo();
+  if(!ri || !ri.fs) return null;
+  return {max: ri.fs.rows.length, def: Math.min(ri.kind === 'font' ? fontDefault() : plateDefault(), ri.fs.rows.length)};
+}
+function pvcSetCr(id, v, live){
+  const c = pvcCrDef(), s = pvcItem(id);
+  if(!c || !s) return;
+  const t = String(v).trim();
+  if(!/^\d+$/.test(t) || +t < 1 || +t > c.max){
+    if(!live){ showToast('Номер плашки — целое число от 1 до ' + c.max + '.'); pvcRender(); }
+    return;
+  }
+  if(+t === c.def) delete pvcCr[id]; else pvcCr[id] = +t;
+  const box = document.getElementById('pvcdetail-' + id);
+  if(box) box.innerHTML = detailTable(s.rows, pvcCr[id]);
+}
 function pvcRender(){
+  const c = pvcCrDef();
   document.getElementById('pvcContainer').innerHTML = pvcIds.map(id => {
     const s = pvcItem(id);
     if(s.guest) guestSov(s);
     const params = s.guest ? escHtml(s.paramsText || ('hue=' + s.hue)) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
     const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + '<span class="edited-param">BASE</span>' : '');
-    const strip = s.rows.map(r => `<div style="background:#${r.hex}">${lNumHtml(r)}</div>`).join('');
+    const isOpen = pvcExpanded.has(s.id);
+    const crIdx = isOpen && c ? Math.min(pvcCr[s.id] || c.def, c.max) : null;
+    const winAt = Math.min(7, s.rows.length - 1);
+    const strip = s.rows.map((r, i) => {
+      const win = crIdx !== null && i === winAt ? `<span class="cr-win" onclick="event.stopPropagation()"><input type="number" class="cr-inp" step="1" value="${crIdx}" oninput="pvcSetCr(${s.id}, this.value, true)" onchange="pvcSetCr(${s.id}, this.value)"></span>` : '';
+      return `<div style="background:#${r.hex}">${win}${lNumHtml(r)}</div>`;
+    }).join('');
     return `
       <div class="set-block" data-id="${s.id}">
         <div class="set-header">
@@ -3098,56 +3151,83 @@ function pvcRender(){
           <button class="del-x" onclick="pvcRemove(${s.id})" title="удалить">✕</button>
         </div>
         <div class="strip">${strip}</div>
+        <div id="pvcdetail-${s.id}">${isOpen ? detailTable(s.rows, pvcCr[s.id]) : ''}</div>
       </div>`;
   }).join('');
 }
-/* перестановка полосок: удержать и перетащить на другую */
+/* тап по полоске — сведения; удержать и тянуть — переставить, остальные раздвигаются */
 (function(){
   const box = document.getElementById('pvcContainer');
-  let timer = null, src = null, over = null, armed = false, x0 = 0, y0 = 0, px = 0, py = 0, sy0 = 0, raf = 0;
+  let timer = null, src = null, armed = false, moved = false, noClick = false, x0 = 0, y0 = 0, px = 0, py = 0, sy0 = 0, raf = 0;
+  let blocks = [], rects = [], from = 0, to = 0, lo = 0, hi = 0, shift = 0;
   function start(target, x, y){
+    noClick = false;
     const strip = target.closest('.strip');
-    if(!strip || pvcInfoOn) return false;
+    if(!strip || target.closest('.cr-win')) return false;
     reset();
-    src = strip.parentElement; x0 = px = x; y0 = py = y;
+    src = strip.parentElement; x0 = px = x; y0 = py = y; moved = false;
     return true;
   }
   function arm(){
     armed = true; sy0 = window.scrollY;
+    blocks = [...box.children];
+    rects = blocks.map(el => { const r = el.getBoundingClientRect(); return {top: r.top + sy0, h: r.height}; });
+    from = to = blocks.indexOf(src);
+    shift = rects[from].h + parseFloat(getComputedStyle(src).marginBottom);
+    // пределы по суффиксам того же названия
+    const me = pvcSfx(pvcIds[from]);
+    lo = 0; hi = pvcIds.length - 1;
+    pvcIds.forEach((id, i) => {
+      if(i === from) return;
+      const f = pvcSfx(id);
+      if(f.key !== me.key || f.n === me.n) return;
+      if(f.n < me.n) lo = Math.max(lo, i < from ? i + 1 : i);
+      else hi = Math.min(hi, i > from ? i - 1 : i);
+    });
+    box.classList.add('pvc-moving');
     src.classList.add('pvc-drag');
     raf = requestAnimationFrame(tick);
   }
   function update(){
-    src.style.transform = `translateY(${py - y0 + window.scrollY - sy0}px)`;
-    const t = [...box.children].find(el => {
-      if(el === src) return false;
-      const r = el.getBoundingClientRect();
-      return py >= r.top && py <= r.bottom;
-    }) || null;
-    if(t !== over){
-      if(over) over.classList.remove('pvc-over');
-      over = t;
-      if(over) over.classList.add('pvc-over');
-    }
+    if(Math.abs(py - y0) > 6) moved = true;
+    const dy = py - y0 + window.scrollY - sy0;
+    src.style.transform = `translateY(${dy}px)`;
+    const top = rects[from].top + dy, bottom = top + rects[from].h;
+    let t = from;
+    rects.forEach((r, i) => {
+      const mid = r.top + r.h / 2;
+      if(i > from && bottom > mid) t = Math.max(t, i);
+      if(i < from && top < mid) t = Math.min(t, i);
+    });
+    to = Math.max(lo, Math.min(hi, t));
+    blocks.forEach((el, i) => {
+      if(el === src) return;
+      el.style.transform = i > from && i <= to ? `translateY(${-shift}px)` : i < from && i >= to ? `translateY(${shift}px)` : '';
+    });
   }
   function tick(){
     if(!armed) return;
-    if(py < 90) window.scrollBy(0, -8); else if(py > window.innerHeight - 60) window.scrollBy(0, 8);
-    update();
+    if(moved){
+      if(py < 90) window.scrollBy(0, -8); else if(py > window.innerHeight - 60) window.scrollBy(0, 8);
+      update();
+    }
     raf = requestAnimationFrame(tick);
   }
   function reset(){
     clearTimeout(timer); cancelAnimationFrame(raf);
-    if(src){ src.classList.remove('pvc-drag'); src.style.transform = ''; }
-    if(over) over.classList.remove('pvc-over');
-    src = over = null; armed = false;
+    box.classList.remove('pvc-moving');
+    blocks.forEach(el => { el.style.transform = ''; el.classList.remove('pvc-drag'); });
+    blocks = []; src = null; armed = false;
   }
   function drop(){
-    if(armed && src && over){
-      const a = pvcIds.indexOf(Number(src.dataset.id)), b = pvcIds.indexOf(Number(over.dataset.id));
-      [pvcIds[a], pvcIds[b]] = [pvcIds[b], pvcIds[a]];
-      reset(); pvcRender();
-    } else reset();
+    const move = armed && moved && to !== from, a = from, b = to;
+    if(armed && moved) noClick = true;
+    reset();
+    if(move){
+      const [id] = pvcIds.splice(a, 1);
+      pvcIds.splice(b, 0, id);
+      pvcRender();
+    }
   }
   box.addEventListener('touchstart', e => {
     if(e.touches.length !== 1){ reset(); return; }
@@ -3160,7 +3240,7 @@ function pvcRender(){
     if(armed){ e.preventDefault(); update(); }
     else if(Math.hypot(px - x0, py - y0) > 10) reset();
   }, {passive: false});
-  box.addEventListener('touchend', e => { if(armed) e.preventDefault(); drop(); });
+  box.addEventListener('touchend', e => { if(armed && moved) e.preventDefault(); drop(); });
   box.addEventListener('touchcancel', reset);
   box.addEventListener('contextmenu', e => e.preventDefault());
   box.addEventListener('mousedown', e => {
@@ -3170,6 +3250,11 @@ function pvcRender(){
     const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); drop(); };
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);
+  });
+  box.addEventListener('click', e => {
+    const strip = e.target.closest('.strip');
+    if(noClick){ noClick = false; return; }
+    if(strip && !e.target.closest('.cr-win')) pvcToggle(Number(strip.parentElement.dataset.id));
   });
 })();
 function renderPreview(){
@@ -3261,8 +3346,7 @@ function pvApply(s){
   sUndo = (sn.sUndo || []).map(a => a.map(r => ({...r})));
   lastFontIdx = sn.lastFontIdx; lastPlateIdx = sn.lastPlateIdx;
   selMode = false; selChecked.clear(); updateSelUI();
-  huxClear();
-  if(sn.hux){ huxElig = sn.hux.elig; huxBuilt = sn.hux.built; (sn.hux.checked || []).forEach(i => huxChecked.add(i)); huxFull = sn.hux.full ? {rows: huxCopy(sn.hux.full.rows), step: sn.hux.full.step} : null; }
+ 
   g('refCheckRow').classList.remove('hidden');
   builtKey = paramsKey();
   pvEdit = {id: s.id, src};
@@ -3862,7 +3946,7 @@ function cancelImport(){
   g('genOut').innerHTML = '';
   g('addBtn').disabled = true;
   g('refCheckRow').classList.add('hidden');
-  huxClear(); updateHuxUI();
+ 
   setImportApplied(false);
 }
 function askDeleteImport(){
@@ -4169,8 +4253,7 @@ function applyModeUI(){
 
 function setMode(m){
   if(m === mode) return;
-  pvcIds = [];
-  pvcSetInfo(true);
+  pvcReset();
   saveSets();
   saveNames();
   savePreview();
@@ -4186,7 +4269,7 @@ function setMode(m){
   renderImports();
   sUndo = []; lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
-  selMode = false; selChecked.clear(); updateSelUI(); huxClear();
+  selMode = false; selChecked.clear(); updateSelUI();
   document.getElementById('genOut').innerHTML = '';
   document.getElementById('addBtn').disabled = true;
   document.getElementById('refCheckRow').classList.add('hidden');
