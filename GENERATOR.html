@@ -146,8 +146,17 @@
   #pvcBar{position:sticky; top:0; z-index:30; display:flex; justify-content:center; align-items:center; min-height:56px; margin-bottom:22px; background:var(--bg);}
   #pvcCloseBtn{position:absolute; right:0; top:6px;}
   #pvcRestore{position:absolute; left:0; top:6px; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center;}
-  #pvcContainer.no-info .set-header{display:none;}
-  #pvcContainer.no-info .set-block{margin-bottom:38px;}
+  #pvcRestore:disabled{opacity:.3;}
+  #pvcContainer .set-block{margin-bottom:38px;}
+  #pvcContainer .pvc-text.lt, #pvcContainer .pvc-text.lt b{color:#fff;}
+  #pvcContainer .pvc-text.lt .edited-param{border-color:#fff;}
+  #pvcContainer .pvc-x.lt{color:#fff; border-color:#fff;}
+  #pvcContainer .strip{position:relative;}
+  .pvc-text{position:absolute; left:6px; right:34px; bottom:10px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-family:ui-monospace,Menlo,monospace; font-size:13px; line-height:16px; color:#000; pointer-events:none;}
+  .pvc-text b{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; font-weight:700; color:#000;}
+  .pvc-text .edited-param{border-color:#000;}
+  .pvc-x{position:absolute; top:4px; right:3px; width:26px; height:26px; padding:0; font-size:15px; line-height:1; color:#000; background:transparent; border:1px solid #000; border-radius:6px;}
+  #pvcContainer.no-info .pvc-text, #pvcContainer.no-info .pvc-x{display:none;}
   #pvcContainer .strip{cursor:grab; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
   #pvcContainer.pvc-moving .set-block{transition:transform .15s;}
   #pvcContainer.pvc-moving .set-block.pvc-drag{position:relative; z-index:20; opacity:.85; transition:none;}
@@ -589,11 +598,12 @@
 </div>
 <div class="screen hidden" id="pvcScreen">
   <div id="pvcBar">
-    <button type="button" id="pvcRestore" title="вернуть" onclick="pvcRestoreOrder()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button type="button" id="pvcRestore" title="вернуть" onclick="pvcRestoreOrder()" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 6h18M6 12h12M9 18h6"/></svg></button>
     <button type="button" id="pvcAdd" onclick="pvcAddMore()">ДОБАВИТЬ</button>
     <button type="button" class="sq-close" id="pvcCloseBtn" onclick="pvcClose()">✕</button>
   </div>
   <div id="pvcContainer"></div>
+  <button type="button" id="pvcFloatBack" class="float-back" title="Вернуться в Превью" onclick="pvcBack()"><svg width="48" height="32" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>
   <button type="button" id="pvcInfo" class="float-back sq-close on" style="width:48px; height:48px; padding:0; font-size:26px; font-weight:700;" onclick="pvcToggleInfo()">i</button>
 </div>
 <button type="button" id="pvFloatClose" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0; font-size:28px;" onclick="closePreview()">✕</button>
@@ -1751,7 +1761,9 @@ function renderTable(hue, maxVal, rows, sat, step){
   updateSUndoUI();
 }
 
-function summaryLine(hue, maxVal, rows, sat, step, edited, period){
+// MAX остаётся только в данных обмена, на экранах не показывается
+function noMax(t){ return String(t).replace(/,?\s*MAX=\d+(?:\.\d+)?/g, ''); }
+function summaryLine(hue, maxVal, rows, sat, step, edited, period, withMax){
   edited = edited || {};
   const first = rows[0], last = rows[rows.length-1];
   const satPct = sat===undefined ? 100 : Math.round(sat*100);
@@ -1770,7 +1782,7 @@ function summaryLine(hue, maxVal, rows, sat, step, edited, period){
   } else {
     satTxt = satPct + '%' + (ovTxt ? `(${ovTxt})` : '');
   }
-  return `hue=${hue}, L=${first.L}-${last.L}, MAX=${maxVal}, S=${satTxt}, шаг=${stepTxt}, ${cPart}`;
+  return `hue=${hue}, L=${first.L}-${last.L}, ${withMax ? `MAX=${maxVal}, ` : ''}S=${satTxt}, шаг=${stepTxt}, ${cPart}`;
 }
 
 function rowsToText(rows){
@@ -2025,7 +2037,7 @@ async function sendToTest(){
 
 function changeSuffix(s){
   if(s.isNew) return ' (Добавлено)';
-  if(s.wasParams) return ' (Изменение: было ' + String(s.wasParams).replace(/&/g,'&amp;').replace(/</g,'&lt;') + ')';
+  if(s.wasParams) return ' (Изменение: было ' + noMax(s.wasParams).replace(/&/g,'&amp;').replace(/</g,'&lt;') + ')';
   if(s.editTag === 'Изменен') return ' (Изменение)';
   return '';
 }
@@ -2108,7 +2120,7 @@ function genFamInfo(s, kind){
   return {
     name: (s.name ? s.name : (kind === 'bg' ? 'Plate_' + s.hue : 'FONT_' + s.hue)).trim(),
     hue: Number(s.hue),
-    params: summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step),
+    params: summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step, undefined, false, true),
     list: s.rows.map(r => String(r.hex).replace('#','').toUpperCase() + ':' + r.L),
     ref: s
   };
@@ -2210,7 +2222,7 @@ function renderRecon(){
   let html = '';
   reconItems.forEach((it, i) => {
     html += `<div class="rec-row"><input type="checkbox" ${ign[it.key] === it.sig ? 'checked' : ''} onchange="reconToggle(${i}, this.checked)"><div><b>${escHtml(it.label)} · ${escHtml(it.name)}</b>` +
-      it.lines.map(l => `<div class="rec-sub">${escHtml(l)}</div>`).join('') + '</div></div>';
+      it.lines.map(l => `<div class="rec-sub">${escHtml(noMax(l))}</div>`).join('') + '</div></div>';
   });
   document.getElementById('reconBody').innerHTML = html;
 }
@@ -3140,12 +3152,29 @@ function pvcSetCr(id, v, live){
   const box = document.getElementById('pvcdetail-' + id);
   if(box) box.innerHTML = detailTable(s.rows, pvcCr[id]);
 }
+// на тёмном фоне — белый, на светлом — чёрный
+function pvcDark(rows){
+  const lum = h => [0, 2, 4].reduce((a, i, k) => {
+    const c = parseInt(h.substr(i, 2), 16) / 255;
+    return a + [0.2126, 0.7152, 0.0722][k] * (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  }, 0);
+  return rows.reduce((a, r) => a + lum(r.hex), 0) / rows.length < 0.179;
+}
+function pvcSortState(){
+  const cur = pvcIds.slice();
+  pvcIds.sort((a, b) => pvcPos(a) - pvcPos(b));
+  pvcFixSfx();
+  const same = pvcIds.every((id, i) => id === cur[i]);
+  pvcIds = cur;
+  document.getElementById('pvcRestore').disabled = same;
+}
 function pvcRender(){
+  pvcSortState();
   const c = pvcCrDef();
   document.getElementById('pvcContainer').innerHTML = pvcIds.map(id => {
     const s = pvcItem(id);
     if(s.guest) guestSov(s);
-    const params = s.guest ? escHtml(s.paramsText || ('hue=' + s.hue)) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
+    const params = s.guest ? escHtml(noMax(s.paramsText || ('hue=' + s.hue))) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
     const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + '<span class="edited-param">BASE</span>' : '');
     const isOpen = pvcExpanded.has(s.id);
     const crIdx = isOpen && c ? Math.min(pvcCr[s.id] || c.def, c.max) : null;
@@ -3156,11 +3185,7 @@ function pvcRender(){
     }).join('');
     return `
       <div class="set-block" data-id="${s.id}">
-        <div class="set-header">
-          <span class="set-header-text">${(nameHtml ? nameHtml + ' — ' : '') + params}</span>
-          <button class="del-x" onclick="pvcRemove(${s.id})" title="удалить">✕</button>
-        </div>
-        <div class="strip">${strip}</div>
+        <div class="strip">${strip}<span class="pvc-text${pvcDark(s.rows.slice(0, Math.ceil(s.rows.length * 0.6))) ? ' lt' : ''}">${(nameHtml ? nameHtml + ' — ' : '') + params}</span><button type="button" class="pvc-x${pvcDark(s.rows.slice(-1)) ? ' lt' : ''}" onclick="pvcRemove(${s.id})" title="удалить">✕</button></div>
         <div id="pvcdetail-${s.id}">${isOpen ? detailTable(s.rows, pvcCr[s.id]) : ''}</div>
       </div>`;
   }).join('');
@@ -3173,7 +3198,7 @@ function pvcRender(){
   function start(target, x, y){
     noClick = false;
     const strip = target.closest('.strip');
-    if(!strip || target.closest('.cr-win')) return false;
+    if(!strip || target.closest('.cr-win, .pvc-x')) return false;
     reset();
     src = strip.parentElement; x0 = px = x; y0 = py = y; moved = false;
     return true;
@@ -3254,7 +3279,7 @@ function pvcRender(){
   box.addEventListener('click', e => {
     const strip = e.target.closest('.strip');
     if(noClick){ noClick = false; return; }
-    if(strip && !e.target.closest('.cr-win')) pvcToggle(Number(strip.parentElement.dataset.id));
+    if(strip && !e.target.closest('.cr-win, .pvc-x')) pvcToggle(Number(strip.parentElement.dataset.id));
   });
 })();
 function renderPreview(){
@@ -3265,7 +3290,7 @@ function renderPreview(){
   if(!previewItems.length){ c.innerHTML = ''; updatePvSelAll(); return; }
   c.innerHTML = previewItems.map(s => {
     if(s.guest) guestSov(s);
-    const params = s.guest ? escHtml(s.paramsText || ('hue=' + s.hue)) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
+    const params = s.guest ? escHtml(noMax(s.paramsText || ('hue=' + s.hue))) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
     const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + '<span class="edited-param">BASE</span>' : '');
     const header = (nameHtml ? nameHtml + ' — ' : '') + params;
     const isOpen = pvExpanded.has(s.id);
