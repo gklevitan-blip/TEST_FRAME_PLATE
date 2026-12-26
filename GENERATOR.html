@@ -364,7 +364,7 @@
         <span id="endCBusy" class="endc-spin hidden"></span>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
         </span>
-        <button type="button" id="toPreviewBtn" style="padding:7px 10px; margin-left:8px;" onclick="sendToPreview()" disabled>В Preview</button>
+        <button type="button" id="toPreviewBtn" style="padding:7px 10px; margin-left:8px;" onclick="sendToPreview()" disabled>В Previews</button>
       </div>
       <button type="button" id="revertBtn" aria-label="Вернуть" onclick="pvRevert()" disabled style="width:36px; height:36px; padding:0; flex:none; margin-left:12px; margin-right:auto; display:flex; align-items:center; justify-content:center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
       <div id="plateBox" style="display:flex; align-items:center; gap:8px;">
@@ -383,9 +383,12 @@
       <div id="endCDrop" class="hidden" style="flex-basis:100%;"><div id="endCTitle"></div><div id="endCItems"></div></div>
     </div>
   </div>
-  <div style="display:flex; justify-content:space-between; margin-top:10px;">
-    <button type="button" id="notesOpenBtn" onclick="openNotes()">Заметки</button>
-    <button type="button" id="previewOpenBtn" class="primary" onclick="openPreview()">Preview</button>
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:10px;">
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button type="button" id="archOpenBtn" onclick="openArch()">Архив</button>
+      <button type="button" id="notesOpenBtn" onclick="openNotes()">Заметки</button>
+    </div>
+    <button type="button" id="previewOpenBtn" class="primary" onclick="openPreview()">Previews</button>
   </div>
   </div>
 </div>
@@ -546,7 +549,7 @@
   <div class="modal-box" style="max-width:340px;">
     <div class="btn-row" style="justify-content:space-between; margin-top:0;">
       <button class="primary" onclick="pickExportTarget('test')">TEST_TITLE</button>
-      <button class="primary" onclick="pickExportTarget('preview')">PREVIEW</button>
+      <button class="primary" onclick="pickExportTarget('preview')">PREVIEWS</button>
     </div>
   </div>
 </div>
@@ -569,6 +572,7 @@
       <span id="modeLabel" style="align-self:center; color:var(--dim); font-size:13px; font-weight:600;">Fonts</span>
     </div>
     <div class="right-actions">
+      <button type="button" style="margin-right:16px;" onclick="baseArchive()">В АРХИВ</button>
       <button id="baseImportBtn" onclick="baseImport()">ИМПОРТ</button>
       <button id="selectAllBtn" onclick="selectAllSets()">Выбрать все</button>
       <button id="exportBtn" onclick="onExportBtn()">ЭКСПОРТ</button>
@@ -585,6 +589,7 @@
       <span id="pvModeLabel" style="align-self:center; color:var(--dim); font-size:13px; font-weight:600;"></span>
     </div>
     <div class="right-actions">
+      <button type="button" style="margin-right:8px;" onclick="pvArchive()">В АРХИВ</button>
       <button type="button" style="margin-right:8px;" onclick="pvUnselectAll()">СНЯТЬ ВЫДЕЛЕНИЯ</button>
       <button type="button" style="margin-right:8px;" onclick="pvcOpen()">СРАВНИТЬ</button>
       <button onclick="pvImport()">ИМПОРТ</button>
@@ -601,10 +606,27 @@
     <button type="button" class="sq-close" id="pvcCloseBtn" onclick="pvcClose()">✕</button>
   </div>
   <div id="pvcContainer"></div>
-  <button type="button" id="pvcFloatBack" class="float-back" title="Вернуться в Превью" onclick="pvcBack()"><svg width="48" height="32" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>
+  <button type="button" id="pvcFloatBack" class="float-back" title="Вернуться в Previews" onclick="pvcBack()"><svg width="48" height="32" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>
   <button type="button" id="pvcInfo" class="float-back sq-close on" style="width:48px; height:48px; padding:0; font-size:26px; font-weight:700;" onclick="pvcToggleInfo()">i</button>
 </div>
 <button type="button" id="pvFloatClose" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0; font-size:28px;" onclick="closePreview()">✕</button>
+
+<div class="screen hidden" id="archScreen">
+  <div class="topbar">
+    <div class="left-actions">
+      <button type="button" class="sq-close" onclick="closeArch()">✕</button>
+      <span id="arModeLabel" style="align-self:center; color:var(--dim); font-size:13px; font-weight:600;"></span>
+    </div>
+    <div class="right-actions">
+      <button type="button" id="arTab_base" style="margin-right:8px;" onclick="arPick('base')">АРХИВ BASE</button>
+      <button type="button" id="arTab_pv" style="margin-right:16px;" onclick="arPick('pv')">Варианты PREVIEWS</button>
+      <button type="button" onclick="arToPreview()">В Previews</button>
+      <button type="button" onclick="arDownloadTxt()">Создать txt</button>
+    </div>
+  </div>
+  <div id="arContainer" style="margin-top:38px;"></div>
+</div>
+<button type="button" id="arFloatClose" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0; font-size:28px;" onclick="closeArch()">✕</button>
 
 <button type="button" id="floatL" class="float-back sq-close hidden" style="width:48px; height:48px; padding:0;" onclick="toggleShowL()">L</button>
 
@@ -658,6 +680,7 @@ function toggleShowL(){
   updateFloatL();
   renderPreview();
   renderBox();
+  renderArch();
 }
 let sets = [];
 let nextId = 1;
@@ -700,7 +723,7 @@ let pvEdit = null; // {id} — ряд, возвращённый из Preview н�
 let lastWorkedSetId = null; // последнее семейство второго экрана, с которым работали
 function srcBadge(){
   if(returned) return '<span class="src-badge src-base">BASE</span>';
-  if(pvEdit) return '<span class="src-badge src-pv">PREVIEW</span>';
+  if(pvEdit) return '<span class="src-badge src-pv">PREVIEWS</span>';
   return '';
 }
 function scrollToEl(elId){
@@ -2132,7 +2155,7 @@ async function exportToPreview(){
   };
   try{ await copyText(JSON.stringify(payload)); }
   catch(e){ showToast('Не удалось скопировать.'); return; }
-  showToast('Скопировано для Preview: ' + chosen.length);
+  showToast('Скопировано для Previews: ' + chosen.length);
   afterDownloadSelected();
 }
 function closeRecon(msg){
@@ -2421,13 +2444,16 @@ function closeDeleteConfirm(){
   pendingDeleteId = null;
   pendingPvDelete = null;
   pendingBoxDelete = null;
+  pendingArDelete = null;
   document.getElementById('deleteConfirmModal').classList.add('hidden');
 }
 function confirmDeleteOne(){
   const id = pendingDeleteId;
   const pid = pendingPvDelete;
   const bd = pendingBoxDelete;
+  const ad = pendingArDelete;
   closeDeleteConfirm();
+  if(ad !== null){ arRemove(ad); return; }
   if(bd){ boxConfirmDelete(bd); return; }
   if(pid !== null){
     previewItems = previewItems.filter(x => x.id !== pid);
@@ -2941,7 +2967,7 @@ async function sendToPreview(){
   const fromGuest = (!fromReturn && pvEdit && pvEdit.guest) ? pvEdit : null;
   if(fromGuest){
     if(rowsKey(lastRows) === fromGuest.key){ showToast('Изменений нет.'); focusId = fromGuest.id; }
-    else if(existing){ showToast('Такой ряд уже есть в Preview: ' + pvEffName(existing) + '.'); return; }
+    else if(existing){ showToast('Такой ряд уже есть в Previews: ' + pvEffName(existing) + '.'); return; }
     else {
       const nid = previewNextId++;
       previewItems.push(mk(nid, pvVariantName(fromGuest, lastHue)));
@@ -2953,7 +2979,7 @@ async function sendToPreview(){
     if(existing === edit){
       showToast('Изменений нет.');
     } else if(existing){
-      showToast('Такой ряд уже есть в Preview: ' + pvEffName(existing) + '.');
+      showToast('Такой ряд уже есть в Previews: ' + pvEffName(existing) + '.');
       return;
     } else {
       const a = await askReplace(pvEffName(edit));
@@ -3225,7 +3251,7 @@ function pvcRender(){
     const s = pvcItem(id);
     if(s.guest) guestSov(s);
     const params = s.guest ? escHtml(noMax(s.paramsText || ('hue=' + s.hue))) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
-    const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + '<span class="edited-param">BASE</span>' : '');
+    const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + pvBadges(s) : '');
     const isOpen = pvcExpanded.has(s.id);
     const crIdx = isOpen && c ? Math.min(pvcCr[s.id] || c.def, c.max) : null;
     const winAt = Math.min(7, s.rows.length - 1);
@@ -3341,7 +3367,7 @@ function renderPreview(){
   c.innerHTML = previewItems.map(s => {
     if(s.guest) guestSov(s);
     const params = s.guest ? escHtml(noMax(s.paramsText || ('hue=' + s.hue))) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
-    const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + '<span class="edited-param">BASE</span>' : '');
+    const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + pvBadges(s) : '');
     const header = (nameHtml ? nameHtml + ' — ' : '') + params;
     const isOpen = pvExpanded.has(s.id);
     const crIdx = isOpen ? pvCrIdx(s.id) : null;
@@ -3386,7 +3412,7 @@ function pvReturn(id){
   if(lastRows){
     const sg = computeSignature(lastHue, lastMaxVal, lastRows, lastSat);
     const kept = previewItems.some(x => x.guest ? rowsKey(x.rows) === rowsKey(lastRows) : x.sig === sg) || sets.some(x => x.sig === sg);
-    if(!kept && !confirm('На первом экране ряд, которого нет ни в Preview, ни на втором экране. Заменить его?')) return;
+    if(!kept && !confirm('На первом экране ряд, которого нет ни в Previews, ни на втором экране. Заменить его?')) return;
     clearFirstScreen();
   }
   pvApply(s);
@@ -3495,25 +3521,248 @@ async function pvImport(){
 function processPvImport(text){
   let p = null;
   try{ p = JSON.parse(text); }catch(e){ p = null; }
-  if(!p || (p.type !== 'obojm_to_preview' && p.type !== 'obojm_to_test') || !Array.isArray(p.families)){
+  if(!p || (p.type !== 'obojm_to_preview' && p.type !== 'obojm_to_test' && p.type !== 'obojm_archive') || !Array.isArray(p.families)){
     showToast('Данных для импорта нет.');
     return;
   }
   if(p.kind && p.kind !== curKind()){ showToast('Семейства другого типа — переключите режим.'); return; }
+  const arch = p.type === 'obojm_archive';
   let n = 0;
   p.families.forEach(f => {
     const rows = guestRows(f);
     if(!rows.length) return;
-    const sig = 'g|' + String(f.name).toLowerCase() + '|' + rows.map(r => r.hex + ':' + r.L).join(',');
+    const sig = (arch ? (f.base ? 'ab|' : 'a|') : 'g|') + String(f.name).toLowerCase() + '|' + rows.map(r => r.hex + ':' + r.L).join(',');
     const data = Array.isArray(f.rows) ? {maxVal: f.maxVal, sat: f.sat, step: f.step, rows: f.rows, hux: f.hux, sa: f.sa} : undefined;
     const old = previewItems.find(x => x.sig === sig);
     if(old){ if(data) old.data = data; return; }
-    previewItems.push({id: previewNextId++, guest: true, data, name: String(f.name || ''), hue: Number(f.hue), paramsText: String(f.params || ''), rows, sig, selected: false});
+    previewItems.push({id: previewNextId++, guest: true, arch, base: !!f.base, data, name: String(f.name || ''), hue: Number(f.hue), paramsText: String(f.params || ''), rows, sig, selected: false});
     n++;
   });
   savePreview();
   renderPreview();
-  showToast(n ? 'Импортировано: ' + n : 'Уже в Preview.');
+  showToast(n ? 'Импортировано: ' + n : 'Уже в Previews.');
+}
+/* ---------- Архив ---------- */
+const ARCH_KEY_PFX = 'generator_obojm_archive_v1_';
+let arData = {base: [], pv: [], tab: 'base', nextId: 1};
+let arExpanded = new Set();
+let arStripCr = {};
+let pendingArDelete = null;
+function pvBadges(s){
+  const a = [];
+  if(!s.arch || s.base) a.push('BASE');
+  if(s.arch) a.push('Архив');
+  return a.map(t => '<span class="edited-param">' + t + '</span>').join(' ');
+}
+function pvFileSfx(s){ return (!s.arch || s.base ? '_BASE' : '') + (s.arch ? '_Архив' : ''); }
+function arKey(x){
+  const d = x.data || {};
+  return JSON.stringify([pvEffName(x).toLowerCase(), Number(x.hue), d.maxVal, d.sat, x.rows.map(r => [r.hex, r.L, r.sOv === undefined ? null : r.sOv])]);
+}
+// Добавляет только новое: прежние записи и их даты не меняются
+function arPush(tab, x){
+  const key = arKey(x);
+  if(arData[tab].some(y => arKey(y) === key)) return false;
+  arData[tab].push(Object.assign(x, {id: arData.nextId++, selected: false}));
+  return true;
+}
+function arFromPreview(s, date){
+  if(s.guest) guestSov(s);
+  const data = s.guest ? (s.data || null) : {maxVal: s.maxVal, sat: s.sat, step: s.step, rows: s.rows, hux: s.hux, sa: s.sa};
+  return JSON.parse(JSON.stringify({
+    date, arch: !!s.arch, base: s.arch ? !!s.base : !!s.guest, name: s.name || '', hue: Number(s.hue), rows: s.rows, data,
+    params: s.guest ? String(s.paramsText || '') : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step, undefined, false, true),
+    line: s.guest ? escHtml(noMax(s.paramsText || ('hue=' + s.hue))) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step)
+  }));
+}
+function arFromBase(s, date){
+  return JSON.parse(JSON.stringify({
+    date, arch: false, base: true, name: s.name || '', hue: Number(s.hue), rows: s.rows,
+    data: {maxVal: s.maxVal, sat: s.sat, step: s.step, rows: s.rows, hux: s.hux, sa: s.sa},
+    params: summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step, undefined, false, true),
+    line: summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step, {startC: s.editedStartC, endC: s.editedEndC}, true)
+  }));
+}
+function arLoad(){
+  arData = {base: [], pv: [], tab: 'base', nextId: 1};
+  let a = null;
+  try{ a = JSON.parse(localStorage.getItem(ARCH_KEY_PFX + mode)); }catch(e){}
+  if(Array.isArray(a)){
+    // прежний вид архива (составы по датам) переносится в «Из Превью»
+    a.forEach(snap => snap.items.forEach(s => arPush('pv', arFromPreview(s, snap.ts))));
+    if(arData.pv.length) arData.tab = 'pv';
+  } else if(a && a.base && a.pv) arData = a;
+}
+function arSave(){
+  try{ localStorage.setItem(ARCH_KEY_PFX + mode, JSON.stringify(arData)); return true; }
+  catch(e){ showToast('Не удалось сохранить архив.'); return false; }
+}
+function arSend(tab, items){
+  let n = 0;
+  items.forEach(x => { if(arPush(tab, x)) n++; });
+  if(n) arData.tab = tab;
+  if(!arSave()) return false;
+  const same = items.length - n;
+  showToast(n ? 'Отправлено в архив: ' + n + (same ? ' · уже есть ' + same : '') : 'Уже в архиве.');
+  return true;
+}
+function pvArchive(){
+  const chosen = previewItems.filter(s => s.selected);
+  if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
+  arLoad();
+  const now = Date.now();
+  if(!arSend('pv', chosen.map(s => arFromPreview(s, now)))) return;
+  chosen.forEach(s => { s.selected = false; });
+  savePreview(); renderPreview();
+}
+function baseArchive(){
+  const chosen = sets.filter(s => s.selected);
+  if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
+  arLoad();
+  const now = Date.now();
+  if(!arSend('base', chosen.map(s => arFromBase(s, now)))) return;
+  afterDownloadSelected();
+}
+function arDateText(ts){
+  const d = new Date(ts), p = n => String(n).padStart(2, '0');
+  return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + p(d.getFullYear() % 100);
+}
+function arList(){ return arData[arData.tab]; }
+function arClear(){ arList().forEach(x => x.selected = false); arExpanded = new Set(); arStripCr = {}; }
+function openArch(){
+  if(returned){ showToast('Сначала завершите возврат.'); return; }
+  arLoad(); arClear();
+  document.getElementById('selectScreen').classList.add('hidden');
+  document.getElementById('archScreen').classList.remove('hidden');
+  document.getElementById('arFloatClose').classList.remove('hidden');
+  showFloatL(true);
+  document.getElementById('arModeLabel').textContent = mode === 'plates' ? 'Plates' : mode === 'subs' ? 'Subtitles' : 'Fonts';
+  renderArch();
+  window.scrollTo(0, 0);
+}
+function closeArch(){
+  arClear(); arSave();
+  document.getElementById('archScreen').classList.add('hidden');
+  document.getElementById('arFloatClose').classList.add('hidden');
+  showFloatL(false);
+  document.getElementById('selectScreen').classList.remove('hidden');
+  updateBuildBtn();
+  window.scrollTo(0, 0);
+}
+function arPick(tab){
+  if(tab === arData.tab) return;
+  arClear();
+  arData.tab = tab;
+  arSave();
+  renderArch();
+}
+function renderArch(){
+  if(document.getElementById('archScreen').classList.contains('hidden')) return;
+  ['base', 'pv'].forEach(t => { document.getElementById('arTab_' + t).style.color = t === arData.tab ? '#fff' : '#6f747a'; });
+  const items = arList().slice().sort((a, b) => pvCompare(a, b) || (a.id - b.id));
+  document.getElementById('arContainer').innerHTML = bySuffix(items, pvEffName).map(s => {
+    const badges = (s.base || s.arch) ? pvBadges({arch: s.arch, base: s.base}) : '';
+    const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (badges ? (s.name ? ' ' : '') + badges : '');
+    const date = `<span style="border:1px solid var(--dim); border-radius:4px; padding:0 4px; white-space:nowrap;">${arDateText(s.date)}</span>`;
+    const isOpen = arExpanded.has(s.id);
+    const crIdx = isOpen ? arCrIdx(s.id) : null;
+    const winAt = Math.min(7, s.rows.length - 1);
+    const strip = s.rows.map((r, i) => {
+      const win = crIdx !== null && i === winAt ? `<span class="cr-win" onclick="event.stopPropagation()"><input type="number" class="cr-inp" step="1" value="${crIdx}" oninput="arSetCr(${s.id}, this.value, true)" onchange="arSetCr(${s.id}, this.value)"></span>` : '';
+      return `<div style="background:#${r.hex}">${win}${lNumHtml(r)}</div>`;
+    }).join('');
+    return `
+      <div class="set-block">
+        <div class="set-header">
+          <input type="checkbox" ${s.selected ? 'checked' : ''} onchange="arSelect(${s.id}, this.checked)">
+          <span class="set-header-text">${(nameHtml ? nameHtml + ' — ' : '') + s.line} ${date}</span>
+          <button class="del-x" onclick="arDelete(${s.id})">✕</button>
+        </div>
+        <div class="strip" onclick="arToggle(${s.id})">${strip}</div>
+        <div id="ardetail-${s.id}">${isOpen ? detailTable(s.rows, arStripCr[s.id]) : ''}</div>
+      </div>`;
+  }).join('');
+}
+function arItem(id){ return arList().find(x => x.id === id); }
+function arCrIdx(id){
+  const c = pvcCrDef();
+  return c ? Math.min(arStripCr[id] || c.def, c.max) : null;
+}
+function arSetCr(id, v, live){
+  const c = pvcCrDef(), s = arItem(id);
+  if(!c || !s) return;
+  const t = String(v).trim();
+  if(!/^\d+$/.test(t) || +t < 1 || +t > c.max){
+    if(!live){ showToast('Номер плашки — целое число от 1 до ' + c.max + '.'); renderArch(); }
+    return;
+  }
+  if(+t === c.def) delete arStripCr[id]; else arStripCr[id] = +t;
+  const box = document.getElementById('ardetail-' + id);
+  if(box) box.innerHTML = detailTable(s.rows, arStripCr[id]);
+}
+function arToggle(id){
+  if(arExpanded.has(id)){ arExpanded.delete(id); delete arStripCr[id]; } else arExpanded.add(id);
+  renderArch();
+}
+function arSelect(id, checked){
+  const s = arItem(id);
+  if(s){ s.selected = checked; arSave(); }
+}
+function arDelete(id){
+  const t = arItem(id);
+  if(!t) return;
+  pendingDeleteId = null; pendingPvDelete = null; pendingBoxDelete = null;
+  pendingArDelete = id;
+  const first = t.rows[0], last = t.rows[t.rows.length - 1];
+  document.getElementById('deleteConfirmText').textContent = `Удалить из архива полосу ${t.name ? t.name : 'hue=' + t.hue}, L ${first.L}-${last.L}?`;
+  document.getElementById('deleteConfirmModal').classList.remove('hidden');
+}
+function arRemove(id){
+  arData[arData.tab] = arList().filter(x => x.id !== id);
+  arExpanded.delete(id); delete arStripCr[id];
+  arSave(); renderArch();
+}
+function arDownloadTxt(){
+  const chosen = arList().filter(s => s.selected);
+  if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
+  const fname = s => pvEffName(s) + (s.base ? '_BASE' : '') + '.txt';
+  const done = () => { chosen.forEach(s => { s.selected = false; }); arSave(); renderArch(); };
+  if(chosen.length === 1){ triggerDownload(fname(chosen[0]), rowsToText(chosen[0].rows)); done(); return; }
+  if(typeof JSZip === 'undefined'){ chosen.forEach(s => triggerDownload(fname(s), rowsToText(s.rows))); done(); return; }
+  const zip = new JSZip();
+  const used = {};
+  chosen.forEach(s => {
+    let name = fname(s);
+    if(used[name] !== undefined){ used[name]++; name = name.replace(/\.txt$/, `_${used[name]}.txt`); } else used[name] = 0;
+    zip.file(name, rowsToText(s.rows));
+  });
+  zip.generateAsync({type: 'blob'}).then(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = zipName();
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    done();
+  }).catch(() => showToast('Ошибка при создании архива.'));
+}
+async function arToPreview(){
+  const chosen = arList().filter(s => s.selected);
+  if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
+  const payload = {
+    type: 'obojm_archive',
+    kind: curKind(),
+    families: chosen.map(s => {
+      const f = {name: pvEffName(s), hue: s.hue, params: s.params, base: s.base, list: s.rows.map(r => String(r.hex).replace('#','').toUpperCase() + ':' + r.L)};
+      const d = s.data;
+      if(d && d.rows) Object.assign(f, {maxVal: d.maxVal, sat: d.sat, step: d.step, rows: d.rows, hux: d.hux, sa: d.sa});
+      return f;
+    })
+  };
+  try{ await copyText(JSON.stringify(payload)); }
+  catch(e){ showToast('Не удалось скопировать.'); return; }
+  showToast('Скопировано для Previews: ' + chosen.length);
+  chosen.forEach(s => { s.selected = false; });
+  arSave(); renderArch();
 }
 /* ---------- Обмен Preview → второй экран ---------- */
 async function pvExport(){
@@ -3566,7 +3815,7 @@ async function processBaseImport(text){
   let p = null;
   try{ p = JSON.parse(text); }catch(e){ p = null; }
   if(!p || p.type !== 'obojm_preview_export' || !Array.isArray(p.families)){
-    showToast('Данных из Preview нет.');
+    showToast('Данных из Previews нет.');
     return;
   }
   if(p.kind && p.kind !== curKind()){ showToast('Семейства другого типа — переключите режим.'); return; }
@@ -3585,7 +3834,7 @@ async function processBaseImport(text){
     const eff = (String(f.name || '').trim() || fallbackName(hue)).trim();
     items.push({hue, maxVal, sat, step, rows, sig, eff, name: String(f.name || ''), decision: null});
   });
-  if(!items.length){ showToast(same ? 'Уже есть на втором экране.' : 'Данных из Preview нет.'); return; }
+  if(!items.length){ showToast(same ? 'Уже есть на втором экране.' : 'Данных из Previews нет.'); return; }
   // сначала предупреждаем обо всех совпадениях по полному имени; ничего не меняем до ответа
   for(const it of items){
     if(nameTaken(it.eff)){
@@ -3628,7 +3877,7 @@ async function processBaseImport(text){
 function pvDownloadTxt(){
   const chosen = previewItems.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
-  const fname = s => (s.name ? s.name : fallbackName(s.hue)) + (s.guest ? '_BASE' : '') + '.txt';
+  const fname = s => (s.name ? s.name : fallbackName(s.hue)) + (s.guest ? pvFileSfx(s) : '') + '.txt';
   const done = () => { chosen.forEach(s => { s.selected = false; }); savePreview(); renderPreview(); };
   if(chosen.length === 1){ triggerDownload(fname(chosen[0]), rowsToText(chosen[0].rows)); done(); return; }
   if(typeof JSZip === 'undefined'){
@@ -4199,7 +4448,7 @@ function pvSyncNamesFromList(){
     const nn = renameKeepTail(x.name, x.hue, nm);
     if(nn === x.name) return;
     x.name = nn;
-    if(x.guest) x.sig = 'g|' + String(nn).toLowerCase() + '|' + x.rows.map(r => r.hex + ':' + r.L).join(',');
+    if(x.guest) x.sig = (x.arch ? (x.base ? 'ab|' : 'a|') : 'g|') + String(nn).toLowerCase() + '|' + x.rows.map(r => r.hex + ':' + r.L).join(',');
     changed = true;
   });
   if(changed){ savePreview(); renderPreview(); }
