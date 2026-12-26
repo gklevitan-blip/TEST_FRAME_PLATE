@@ -143,6 +143,11 @@
   .topbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:22px; gap:10px; flex-wrap:wrap;}
   .topbar .left-actions, .topbar .right-actions{display:flex; gap:8px; flex-wrap:wrap;}
   .set-block{margin-bottom:24px;}
+  .endc-spin{width:24px; height:24px; flex:none; border-radius:50%; border:4px solid rgba(128,128,128,.35); border-top-color:hsl(48 80% 50%); animation:endcspin .8s linear infinite;}
+  @keyframes endcspin{to{transform:rotate(360deg);}}
+  #endCItems{max-width:300px; max-height:50vh; overflow-y:auto; -webkit-overflow-scrolling:touch; margin:8px 0 12px;}
+  #endCTitle{max-width:300px; margin-top:10px; color:var(--ink);}
+  #endCItems button{display:block; width:100%; margin-bottom:8px; padding:11px 10px; text-align:left; white-space:pre; font-family:ui-monospace,Menlo,monospace;}
   #pvcBar{position:sticky; top:0; z-index:30; display:flex; justify-content:center; align-items:center; min-height:56px; margin-bottom:22px; background:var(--bg);}
   #pvcCloseBtn{position:absolute; right:0; top:6px;}
   #pvcRestore{position:absolute; left:0; top:6px; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center;}
@@ -354,7 +359,9 @@
         <input type="number" id="sVal" class="hidden" oninput="onSValInput()" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
         </span>
         <button type="button" id="saBtn" style="padding:7px 10px; background:var(--ok-green); border-color:var(--ok-green); color:#fff;" onclick="openSA()" disabled>SA</button>
-        <button type="button" id="endCBtn" style="padding:7px 10px; background:hsl(48 80% 50%); border-color:hsl(48 80% 50%); color:#000;" onclick="openEndC()" disabled>End C°</button>
+        <button type="button" id="endCBtn" style="padding:7px 10px; background:hsl(48 80% 50%); border-color:hsl(48 80% 50%); color:#000;" onmousedown="event.preventDefault()" onclick="openEndC()" disabled>End C°</button>
+        <input type="text" id="endCVal" class="hidden" inputmode="numeric" maxlength="2" oninput="onEndCInput()" onchange="runEndC()" onkeydown="if(event.key==='Enter') this.blur()" style="width:56px; height:40px; padding:0; text-align:center;">
+        <span id="endCBusy" class="endc-spin hidden"></span>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
         </span>
         <button type="button" id="toPreviewBtn" style="padding:7px 10px; margin-left:8px;" onclick="sendToPreview()" disabled>В Preview</button>
@@ -373,6 +380,7 @@
         </label>
         <input type="number" id="fontIdx" value="1" min="1" step="1" style="width:56px;" oninput="onPlateChange()" onchange="normalizeFontIdx()">
       </div>
+      <div id="endCDrop" class="hidden" style="flex-basis:100%;"><div id="endCTitle"></div><div id="endCItems"></div></div>
     </div>
   </div>
   <div style="display:flex; justify-content:space-between; margin-top:10px;">
@@ -534,17 +542,6 @@
   </div>
 </div>
 
-<div id="endCModal" class="modal-overlay hidden">
-  <div class="modal-box" style="max-width:260px;">
-    <label>End C°</label>
-    <input type="text" id="endCVal" inputmode="decimal" onkeydown="if(event.key==='Enter') runEndC()">
-    <div class="btn-row" style="justify-content:space-between;">
-      <button type="button" onclick="closeEndC()">Отмена</button>
-      <button type="button" class="primary" onclick="runEndC()">Применить</button>
-    </div>
-  </div>
-</div>
-
 <div id="exportTargetModal" class="modal-overlay hidden" onclick="if(event.target===this) closeExportTarget()">
   <div class="modal-box" style="max-width:340px;">
     <div class="btn-row" style="justify-content:space-between; margin-top:0;">
@@ -588,6 +585,7 @@
       <span id="pvModeLabel" style="align-self:center; color:var(--dim); font-size:13px; font-weight:600;"></span>
     </div>
     <div class="right-actions">
+      <button type="button" style="margin-right:8px;" onclick="pvUnselectAll()">СНЯТЬ ВЫДЕЛЕНИЯ</button>
       <button type="button" style="margin-right:8px;" onclick="pvcOpen()">СРАВНИТЬ</button>
       <button onclick="pvImport()">ИМПОРТ</button>
       <button onclick="pvExport()">ЭКСПОРТ</button>
@@ -1603,24 +1601,73 @@ function applySA(picks){
 }
 /* ---------- End C°: перебор финального L под заданный финальный C° ---------- */
 let endBack = null;   // ряд до End C° (для «Сброс»)
+let endCFound = [], endCRun = 0, endCFor = '', endCTimer = 0, endCLast = '';
+// только двузначное целое: расчёт запускается со второй цифрой
+function onEndCInput(){
+  const f = document.getElementById('endCVal');
+  f.value = f.value.replace(/\D/g, '').slice(0, 2);
+  clearTimeout(endCTimer);
+  if(f.value.length !== 2) return;
+  endCTimer = setTimeout(() => { runEndC(); f.blur(); }, 0);
+}
+function endCKey(){ return JSON.stringify([lastRows && lastRows.map(r => r.hex), saKeep, lastPlateIdx, lastFontIdx]); }
+function endCHide(){
+  endCRun++;
+  clearTimeout(endCTimer);
+  endCLast = '';
+  endCFound = [];
+  const el = id => document.getElementById(id);
+  if(!el('endCVal')) return;
+  el('endCVal').value = '';
+  ['endCVal','endCBusy','endCDrop'].forEach(id => el(id).classList.add('hidden'));
+}
 function openEndC(){
+  const el = id => document.getElementById(id);
+  if(!el('endCVal').classList.contains('hidden')){ endCHide(); return; }
   if(!lastRows || lastRows.length < 2) return;
-  document.getElementById('endCVal').value = '';
-  document.getElementById('endCModal').classList.remove('hidden');
-  document.getElementById('endCVal').focus();
+  el('endCVal').classList.remove('hidden');
+  el('endCVal').focus();
 }
-function closeEndC(){ document.getElementById('endCModal').classList.add('hidden'); }
-function runEndC(){
-  const target = Number(document.getElementById('endCVal').value.trim().replace(',', '.'));
+async function runEndC(){
+  const el = id => document.getElementById(id);
+  const raw = el('endCVal').value.trim();
+  clearTimeout(endCTimer);
+  if(!/^[1-9]\d$/.test(raw) || raw === endCLast) return;
+  const target = Number(raw);
   if(!(target > 0)){ showToast('Введите число.'); return; }
-  closeEndC();
-  const found = findEndC(target);
-  if(!found){ showToast('Подобрать не удалось.'); return; }
-  applyEndC(found);
-  const got = 'C° ' + found.C.toFixed(1);
-  showToast(found.miss ? got + ', контраст не выдержан.' : got);
+  endCLast = raw;
+  const run = ++endCRun, key = endCKey();
+  el('endCDrop').classList.add('hidden');
+  el('endCBusy').classList.remove('hidden');
+  await new Promise(r => setTimeout(r, 60));   // дать кружку появиться
+  const all = run === endCRun ? await findEndC(target, run) : [];
+  if(run !== endCRun) return;
+  el('endCBusy').classList.add('hidden');
+  if(!all.length){ showToast('Подобрать не удалось.'); return; }
+  const near = f => Math.abs(Number(f.C.toFixed(1)) - target) <= 0.9 + 1e-9;
+  let list = all.filter(f => !f.miss && near(f));
+  let title = 'C° ' + target + ' ± 0.9';
+  if(!list.length){
+    // в пределах 0.9 ничего нет — предлагаем ближайшие
+    list = all.slice().sort((a, b) => a.miss - b.miss || Math.abs(a.C - target) - Math.abs(b.C - target)).slice(0, 3);
+    title = 'В пределах 0.9 нет, ближайшие';
+  }
+  // сначала с наименьшим снижением S
+  list.sort((a, b) => b.lastS - a.lastS || Math.abs(a.C - target) - Math.abs(b.C - target));
+  endCFound = list;
+  endCFor = key;
+  el('endCTitle').textContent = title;
+  el('endCItems').innerHTML = list.map((f, i) =>
+    `<button type="button" onclick="pickEndC(${i})">L=${f.endL}  C° ${f.C.toFixed(1)}  S=${f.lastS}%${f.miss ? '\nконтраст не выдержан' : ''}</button>`).join('');
+  el('endCDrop').classList.remove('hidden');
+  el('endCDrop').scrollIntoView({block: 'nearest'});
 }
-function findEndC(target){
+function pickEndC(i){
+  const f = endCFound[i], same = endCFor === endCKey();
+  endCHide();
+  if(f && same) applyEndC(f);
+}
+async function findEndC(target, run){
   const cur = lastRows, n = cur.length, row0 = cur[0], start = row0.L;
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   const sa = saKeep && saRefAvailable() && (saKeep.step !== null || saKeep.last !== null) ? saKeep : null;
@@ -1632,25 +1679,26 @@ function findEndC(target){
     const ends = (sa ? [10, 99, gen] : [fixed]).map(v => at(endL, v).C);
     cand.push({endL, far: Math.max(0, Math.min(...ends) - target, target - Math.max(...ends))});
   }
-  if(!cand.length) return null;
+  if(!cand.length) return [];
   const nearest = Math.min(...cand.map(c => c.far));
-  cand = cand.filter(c => c.far <= nearest + 1);
+  cand = cand.filter(c => c.far <= Math.max(0.9, nearest) + 1);
   const sList = [];
   for(let v = 10; v <= 99; v++) sList.push(v);
   if(!sList.includes(gen)) sList.push(gen);
-  let best = null;
-  cand.forEach(({endL}) => {
+  const out = [];
+  let t0 = Date.now();
+  for(const {endL} of cand){
+    if(Date.now() - t0 > 40){ await new Promise(r => setTimeout(r, 0)); t0 = Date.now(); if(run !== endCRun) return []; }
     const step = Number(((endL - start) * rowDir() / (n - 1)).toFixed(2));
     const base = buildRows(lastHue, start, step, n, lastMaxVal, lastSat);
-    if(base.length !== n) return;
-    let picks, miss = 0, band = 0;
+    if(base.length !== n) continue;
+    let picks, miss = 0;
     if(sa){
       const ctx = {rows: [row0, ...base.slice(1)], step: sa.step, last: sa.last, gen, sList, c0: saR1(contrastRef(row0.hex))};
       let res = saSimulate(ctx, 0.05);
-      if(res.ask){ band = 1; res = saSimulate(ctx, 0.1, 0); }
-      if(res.ask){ band = 2; res = saSimulate(ctx, 0.2, 0); }
+      if(res.ask){ res = saSimulate(ctx, 0.1, 0); }
+      if(res.ask){ res = saSimulate(ctx, 0.2, 0); }
       picks = res.picks;
-      if(res.stuck) band = 3;
       if(sa.last !== null && Math.abs(res.lastC - sa.last) > 0.15) miss = 1;
     } else {
       picks = cur.slice(1).map(r => r.sOv !== undefined ? r.sOv : gen);
@@ -1663,13 +1711,9 @@ function findEndC(target){
       nr.sOv = sv;
       return nr;
     });
-    const C = rows[n-1].C, err = Math.abs(C - target);
-    const drop = picks.reduce((a, v) => a + Math.max(0, gen - v), 0);
-    const key = [miss, err <= 0.5 ? 0 : err, band, Math.max(0, gen - picks[n-2]), drop, err];
-    const k = key.findIndex((v, i) => best && Math.abs(v - best.key[i]) > 1e-9);
-    if(!best || (k >= 0 && key[k] < best.key[k])) best = {key, rows, base, step, endL, C, miss};
-  });
-  return best;
+    out.push({rows, base, step, endL, C: rows[n-1].C, miss, lastS: picks[n-2]});
+  }
+  return out;
 }
 function applyEndC(f){
   const el = id => document.getElementById(id);
@@ -1744,6 +1788,7 @@ function cancelBuild(){
 }
 
 function renderTable(hue, maxVal, rows, sat, step){
+  endCHide();
   let html = `<div class="hint" style="margin-bottom:8px;">${srcBadge()}${summaryLine(hue, maxVal, rows, sat, step)}</div>`;
   const showCR = (mode === 'fonts' && !!findRefPlateSet()) || (mode === 'plates' && document.getElementById('fontChk').checked && !!findRefFontSet());
   const anyS = selMode || rows.some(r => r.sOv !== undefined);
@@ -3047,6 +3092,11 @@ function pvOrderKey(x){
   i = sets.findIndex(s => compareSets(x, s) < 0);
   if(i === -1) i = sets.length;
   return i - 0.5;
+}
+function pvUnselectAll(){
+  previewItems.forEach(x => x.selected = false);
+  savePreview();
+  renderPreview();
 }
 /* ---------- Временный экран сравнения ---------- */
 let pvcIds = [];
