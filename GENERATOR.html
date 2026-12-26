@@ -3063,15 +3063,25 @@ function pvcFixSfx(){
     g.sort((a, b) => a.n - b.n).forEach((x, k) => { pvcIds[places[k]] = x.id; });
   });
 }
+// добавление к уже расставленным: ручной порядок не трогаем
+function pvcInsert(id){
+  const me = pvcSfx(id);
+  const same = pvcIds.filter(x => pvcSfx(x).key === me.key);
+  let at = -1;
+  const next = same.find(x => pvcSfx(x).n > me.n);
+  if(next !== undefined) at = pvcIds.indexOf(next);
+  else if(same.length) at = pvcIds.indexOf(same[same.length - 1]) + 1;
+  else at = pvcIds.findIndex(x => pvcPos(x) > pvcPos(id));
+  if(at === -1) pvcIds.push(id); else pvcIds.splice(at, 0, id);
+}
 function pvcOpen(){
   pvcIds = pvcIds.filter(id => pvcItem(id));
   const fresh = previewItems.filter(x => x.selected && !pvcIds.includes(x.id));
   if(!pvcIds.length && !fresh.length){ showToast('Отметьте семейства галочкой.'); return; }
-  fresh.forEach(x => {
-    const at = pvcIds.findIndex(id => pvcPos(id) > pvcPos(x.id));
-    if(at === -1) pvcIds.push(x.id); else pvcIds.splice(at, 0, x.id);
-  });
-  pvcFixSfx();
+  if(!pvcIds.length){
+    pvcIds = fresh.map(x => x.id);
+    pvcFixSfx();
+  } else fresh.forEach(x => pvcInsert(x.id));
   pvcScrollY = window.scrollY;
   document.getElementById('previewScreen').classList.add('hidden');
   document.getElementById('pvFloatClose').classList.add('hidden');
@@ -3159,7 +3169,7 @@ function pvcRender(){
 (function(){
   const box = document.getElementById('pvcContainer');
   let timer = null, src = null, armed = false, moved = false, noClick = false, x0 = 0, y0 = 0, px = 0, py = 0, sy0 = 0, raf = 0;
-  let blocks = [], rects = [], from = 0, to = 0, lo = 0, hi = 0, shift = 0;
+  let blocks = [], rects = [], from = 0, to = 0, shift = 0;
   function start(target, x, y){
     noClick = false;
     const strip = target.closest('.strip');
@@ -3174,16 +3184,6 @@ function pvcRender(){
     rects = blocks.map(el => { const r = el.getBoundingClientRect(); return {top: r.top + sy0, h: r.height}; });
     from = to = blocks.indexOf(src);
     shift = rects[from].h + parseFloat(getComputedStyle(src).marginBottom);
-    // пределы по суффиксам того же названия
-    const me = pvcSfx(pvcIds[from]);
-    lo = 0; hi = pvcIds.length - 1;
-    pvcIds.forEach((id, i) => {
-      if(i === from) return;
-      const f = pvcSfx(id);
-      if(f.key !== me.key || f.n === me.n) return;
-      if(f.n < me.n) lo = Math.max(lo, i < from ? i + 1 : i);
-      else hi = Math.min(hi, i > from ? i - 1 : i);
-    });
     box.classList.add('pvc-moving');
     src.classList.add('pvc-drag');
     raf = requestAnimationFrame(tick);
@@ -3199,7 +3199,7 @@ function pvcRender(){
       if(i > from && bottom > mid) t = Math.max(t, i);
       if(i < from && top < mid) t = Math.min(t, i);
     });
-    to = Math.max(lo, Math.min(hi, t));
+    to = t;
     blocks.forEach((el, i) => {
       if(el === src) return;
       el.style.transform = i > from && i <= to ? `translateY(${-shift}px)` : i < from && i >= to ? `translateY(${shift}px)` : '';
