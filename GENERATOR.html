@@ -1724,6 +1724,11 @@ async function runEndC(){
     // в пределах 0.9 ничего нет — предлагаем ближайшие
     list = all.slice().sort((a, b) => a.miss - b.miss || Math.abs(a.C - target) - Math.abs(b.C - target)).slice(0, 3);
     title = 'В пределах 0.9 нет, ближайшие';
+    const max = Math.max(...all.map(f => f.C));
+    if(mode !== 'plates' && target > max + 0.9){
+      list = list.slice(0, 1);
+      title = 'Максимум C° ' + max.toFixed(1) + ', ближайший';
+    }
   }
   // сначала с наименьшим снижением S
   list.sort((a, b) => b.lastS - a.lastS || Math.abs(a.C - target) - Math.abs(b.C - target));
@@ -1746,7 +1751,9 @@ async function findEndC(target, run){
   const sa = saKeep && saRefAvailable() && (saKeep.step !== null || saKeep.last !== null) ? saKeep : null;
   const at = (L, sv) => sv === gen ? rowWithSat(lastHue, L, lastSat, lastMaxVal) : rowWithSat(lastHue, L, sv / 100, lastMaxVal);
   let cand = [];
-  for(let endL = 0; endL <= 255; endL++){
+  // Fonts и Subtitles: конечный L не заходит за пик цветности в темноту
+  const floor = mode === 'plates' ? 0 : findPeakC(lastHue, lastMaxVal, lastSat).peakL;
+  for(let endL = floor; endL <= 255; endL++){
     if((endL - start) * rowDir() < n - 1) continue;
     const fixed = cur[n-1].sOv !== undefined ? cur[n-1].sOv : gen;
     const ends = (sa ? [10, 99, gen] : [fixed]).map(v => at(endL, v).C);
