@@ -2984,19 +2984,21 @@ function pvSnap(){
     lastFontIdx, lastPlateIdx, autoFill: JSON.parse(JSON.stringify(autoFill))
   };
 }
-// Имя нового ряда в Previews: всегда с очередным номером среди одноимённых
+// Имя нового ряда в Previews: имя из списка имён с первым свободным номером
 function pvNumberName(hue, skip){
   const eff = (getNameForHue(hue) || fallbackName(hue)).trim();
   const root = rootName(eff).toLowerCase();
-  let max = 0;
+  const used = new Set();
   previewItems.forEach(x => {
     if(x === skip) return;
     const nm = pvEffName(x), r = rootName(nm);
     if(r.toLowerCase() !== root) return;
     const m = /^_(\d+)/.exec(nameStem(nm).slice(r.length));
-    if(m) max = Math.max(max, +m[1]);
+    if(m) used.add(+m[1]);
   });
-  return withExtra(eff, max + 1);
+  let n = 1;
+  while(used.has(n)) n++;
+  return withExtra(eff, n);
 }
 function pvMake(id, name, sig){
   return {id, hue: lastHue, maxVal: lastMaxVal, sat: lastSat, step: lastStep,
