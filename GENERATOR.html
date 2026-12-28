@@ -3193,10 +3193,6 @@ let pvcCr = {};
 let pvcBaseItems = [];   // семейства из BASE на экране Сравнения (копии)
 let pvcWant = false;     // запрошено добавление из BASE
 function pvcItem(id){ return previewItems.find(x => x.id === id) || pvcBaseItems.find(x => x.id === id); }
-function pvcPos(id){
-  const i = previewItems.findIndex(x => x.id === id);
-  return i >= 0 ? i : previewItems.length + sets.findIndex(x => -x.id - 1 === id);
-}
 function pvcSetWant(on){ pvcWant = on; document.getElementById('baseCmpBtn').disabled = !on; }
 function pvcFromClose(){ document.getElementById('pvcFromModal').classList.add('hidden'); }
 function pvcFromBase(){
@@ -3227,34 +3223,21 @@ function baseCompare(){
   afterDownloadSelected();
   pvcShow();
 }
-// группа по названию и номер суффикса (_1, _2, _3…) — те же правила, что в bySuffix
-function pvcSfx(id){
-  const nm = String(pvEffName(pvcItem(id)) || ''), root = rootName(nm);
-  const m = /^_(\d+)/.exec(nameStem(nm).slice(root.length));
-  return {key: root ? root.toLowerCase() : 'id' + id, n: m ? +m[1] : 0};
-}
-// внутри одного названия — по суффиксам, на тех же местах
-function pvcFixSfx(){
-  const groups = new Map();
-  pvcIds.forEach((id, at) => {
-    const f = pvcSfx(id);
-    if(!groups.has(f.key)) groups.set(f.key, []);
-    groups.get(f.key).push({id, at, n: f.n});
-  });
-  groups.forEach(g => {
-    const places = g.map(x => x.at);
-    g.sort((a, b) => a.n - b.n).forEach((x, k) => { pvcIds[places[k]] = x.id; });
-  });
+// порядок на экране Сравнения: hue, затем конечный L, затем номер суффикса и варианта
+function pvcOrder(a, b){
+  const x = pvcItem(a), y = pvcItem(b);
+  const num = s => {
+    const nm = String(pvEffName(s) || '');
+    const m = /^_(\d+)/.exec(nameStem(nm).slice(rootName(nm).length));
+    const v = /\((\d+)!?\)/.exec(nm);
+    return [m ? +m[1] : 0, v ? +v[1] : 0];
+  };
+  const p = num(x), q = num(y);
+  return pvCompare(x, y) || (p[0] - q[0]) || (p[1] - q[1]);
 }
 // добавление к уже расставленным: ручной порядок не трогаем
 function pvcInsert(id){
-  const me = pvcSfx(id);
-  const same = pvcIds.filter(x => pvcSfx(x).key === me.key);
-  let at = -1;
-  const next = same.find(x => pvcSfx(x).n > me.n);
-  if(next !== undefined) at = pvcIds.indexOf(next);
-  else if(same.length) at = pvcIds.indexOf(same[same.length - 1]) + 1;
-  else at = pvcIds.findIndex(x => pvcPos(x) > pvcPos(id));
+  const at = pvcIds.findIndex(x => pvcOrder(x, id) > 0);
   if(at === -1) pvcIds.push(id); else pvcIds.splice(at, 0, id);
 }
 function pvcOpen(){
@@ -3263,7 +3246,7 @@ function pvcOpen(){
   if(!pvcIds.length && !fresh.length){ showToast('Отметьте семейства галочкой.'); return; }
   if(!pvcIds.length){
     pvcIds = fresh.map(x => x.id);
-    pvcFixSfx();
+    pvcIds.sort(pvcOrder);
   } else fresh.forEach(x => pvcInsert(x.id));
   pvcScrollY = window.scrollY;
   document.getElementById('previewScreen').classList.add('hidden');
@@ -3291,8 +3274,7 @@ function pvcSetInfo(on){
 }
 function pvcToggleInfo(){ pvcSetInfo(!pvcInfoOn); }
 function pvcRestoreOrder(){
-  pvcIds.sort((a, b) => pvcPos(a) - pvcPos(b));
-  pvcFixSfx();
+  pvcIds.sort(pvcOrder);
   pvcRender();
 }
 function pvcRemove(id){
@@ -3334,8 +3316,7 @@ function pvcDark(rows){
 }
 function pvcSortState(){
   const cur = pvcIds.slice();
-  pvcIds.sort((a, b) => pvcPos(a) - pvcPos(b));
-  pvcFixSfx();
+  pvcIds.sort(pvcOrder);
   const same = pvcIds.every((id, i) => id === cur[i]);
   pvcIds = cur;
   document.getElementById('pvcRestore').disabled = same;
@@ -3454,10 +3435,13 @@ function pvcRender(){
     if(strip && !e.target.closest('.cr-win, .pvc-x')) pvcToggle(Number(strip.parentElement.dataset.id));
   });
 })();
+// Один порядок для Previews и Архива, не зависящий от времени добавления
+function pvSorted(list){
+  const keys = new Map(list.map(x => [x, pvOrderKey(x)]));
+  return bySuffix(list.slice().sort((a, b) => (keys.get(a) - keys.get(b)) || pvCompare(a, b) || pvEffName(a).localeCompare(pvEffName(b)) || (a.id - b.id)), pvEffName);
+}
 function renderPreview(){
-  const pvKeys = new Map(previewItems.map(x => [x, pvOrderKey(x)]));
-  previewItems.sort((a, b) => (pvKeys.get(a) - pvKeys.get(b)) || pvCompare(a, b) || (a.id - b.id));
-  previewItems.splice(0, previewItems.length, ...bySuffix(previewItems, pvEffName));
+  previewItems.splice(0, previewItems.length, ...pvSorted(previewItems));
   const c = document.getElementById('previewContainer');
   if(!previewItems.length){ c.innerHTML = ''; updatePvSelAll(); return; }
   c.innerHTML = previewItems.map(s => {
@@ -3744,8 +3728,7 @@ function arPick(tab){
 function renderArch(){
   if(document.getElementById('archScreen').classList.contains('hidden')) return;
   ['base', 'pv'].forEach(t => { document.getElementById('arTab_' + t).style.color = t === arData.tab ? '#fff' : '#6f747a'; });
-  const items = arList().slice().sort((a, b) => pvCompare(a, b) || (a.id - b.id));
-  document.getElementById('arContainer').innerHTML = bySuffix(items, pvEffName).map(s => {
+  document.getElementById('arContainer').innerHTML = pvSorted(arList()).map(s => {
     const badges = (s.base || s.arch) ? pvBadges({arch: s.arch, base: s.base}) : '';
     const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (badges ? (s.name ? ' ' : '') + badges : '');
     const date = `<span style="border:1px solid var(--dim); border-radius:4px; padding:0 4px; white-space:nowrap;">${arDateText(s.date)}</span>`;
