@@ -595,6 +595,7 @@
   .stage.blk-three #fsCycleBtn { display:flex; }
   #fgFsPanel, .cmp-blk { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:none; }
   #fgFsPanel.lifted, .cmp-blk.lifted { z-index:40; opacity:0.92; }
+  #fgFsPanel.drop, .cmp-blk.drop { outline:3px dashed #ffffff; outline-offset:3px; }
   .mini-l { position:absolute; right:1px; bottom:1px; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
 </style>
 </head>
@@ -1162,6 +1163,18 @@ function fgSnap(f){
   return { fgFamily: f.fgFamily, fgIndex: f.fgIndex, fgCustomHex: f.fgCustomHex, fgCustomSet: f.fgCustomSet, fgPrev: f.fgPrev };
 }
 function fgRemember(f){ FG_BACK.set(f, fgSnap(f)); }
+const PV_PICK = new Map();
+function pvKeep(f){
+  if (!PREVIEW.on || !f.fgPrev || f.fgCustomHex) return;
+  const fam = PREVIEW.data[f.fgFamily];
+  if (fam) PV_PICK.set(f.fgFamily, hexRaw(fam.list[clampIndex(f.fgIndex, fam.list.length)]));
+}
+function pvIdx(name, fallback){
+  const fam = PREVIEW.on && PREVIEW.data[name];
+  if (!fam) return fallback;
+  const i = fam.list.findIndex(e => hexRaw(e) === PV_PICK.get(name));
+  return i >= 0 ? i : clampIndex(fallback, fam.list.length);
+}
 function swapFgBack(){
   const f = activeFrame();
   const b = FG_BACK.get(f);
@@ -1171,6 +1184,7 @@ function swapFgBack(){
   const cur = fgSnap(f);
   Object.assign(f, b);
   FG_BACK.set(f, cur);
+  pvKeep(f);
   syncFgUI(); updateStage(); saveState();
 }
 function pickFgSwatch(idx){
@@ -1178,6 +1192,7 @@ function pickFgSwatch(idx){
   fgRemember(f);
   f.fgIndex = idx;
   f.fgCustomHex = null;
+  pvKeep(f);
   syncFgUI(); updateStage(); saveState();
 }
 document.getElementById("fsStepBtn").addEventListener("click", (e) => {
@@ -1210,8 +1225,7 @@ function setFgFamily(name){
   fgRemember(f);
   f.fgFamily = name;
   f.fgPrev = !!PREVIEW.on;
-  if (name !== f.fgFamily || f.fgPrev !== !!PREVIEW.on) f.fgIndex = 0;
-  f.fgIndex = clampIndex(f.fgIndex, fam.list.length);
+  f.fgIndex = PREVIEW.on ? pvIdx(name, f.fgIndex) : clampIndex(f.fgIndex, fam.list.length);
   f.fgCustomHex = null;
   syncFgUI(); updateStage(); saveState();
 }
@@ -2012,7 +2026,7 @@ function shiftFamilies(dir){
     const i = (sn.fgFamily && !sn.fgCustomHex && !!sn.fgPrev === !!PREVIEW.on) ? names.indexOf(sn.fgFamily) : -1;
     const j = i < 0 ? (dir > 0 ? 0 : names.length - 1) : (i + dir + names.length) % names.length;
     const nm = names[j];
-    return Object.assign({}, sn, { fgFamily: nm, fgPrev: !!PREVIEW.on, fgIndex: 0, fgCustomHex: null });
+    return Object.assign({}, sn, { fgFamily: nm, fgPrev: !!PREVIEW.on, fgIndex: PREVIEW.on ? pvIdx(nm, 0) : 0, fgCustomHex: null });
   };
   if (BLK.order){
     if (names.length > 3) blkRestoreOrder();
@@ -2085,13 +2099,27 @@ function blkRestoreOrder(){
   syncFgUI(); updateStage(); saveState();
 }
 function blkBindDrag(el, k){
-  let timer = 0, drag = false, sx = 0, sy = 0, rects = [];
+  let timer = 0, drag = false, sx = 0, sy = 0, dx = 0, to = k, rects = [];
   const slot = i => i === 0 ? document.getElementById("fgFsPanel") : BLK.cmp[i - 1].blk;
-  const reset = () => { clearTimeout(timer); drag = false; el.classList.remove("lifted"); el.style.transform = ""; };
+  const reset = () => {
+    clearTimeout(timer); drag = false; el.style.transform = "";
+    [0, 1, 2].forEach(i => slot(i).classList.remove("lifted", "drop"));
+  };
+  /* цель — по смещению самого блока: достаточно сдвинуть на треть пути к соседу */
+  const target = () => {
+    const pitch = rects[1].left - rects[0].left;
+    const step = Math.sign(dx) * Math.floor(Math.abs(dx) / pitch + 2 / 3);
+    return Math.max(0, Math.min(2, k + step));
+  };
+  const finish = () => {
+    const dest = to;
+    reset();
+    if (dest !== k) blkSwap(k, dest);
+  };
   el.addEventListener("touchstart", e => {
     reset();
     if (BLK.snaps.length !== 3 || e.touches.length !== 1 || e.target.closest("select, input")) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; to = k;
     timer = setTimeout(() => {
       rects = [0, 1, 2].map(i => slot(i).getBoundingClientRect());
       drag = true;
@@ -2100,21 +2128,20 @@ function blkBindDrag(el, k){
     }, 350);
   }, { passive: true });
   el.addEventListener("touchmove", e => {
-    const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
-    if (!drag){ if (Math.hypot(dx, dy) > 10) clearTimeout(timer); return; }
+    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+    if (!drag){ if (Math.hypot(mx, my) > 10) clearTimeout(timer); return; }
     e.preventDefault();
-    el.style.transform = "translate(" + dx + "px," + dy + "px) scale(1.04)";
+    dx = mx; to = target();
+    [0, 1, 2].forEach(i => slot(i).classList.toggle("drop", i === to && i !== k));
+    el.style.transform = "translate(" + mx + "px," + my + "px) scale(1.04)";
   }, { passive: false });
   el.addEventListener("touchend", e => {
     if (!drag){ clearTimeout(timer); return; }
     e.preventDefault(); /* чтобы отпускание не выбрало значение */
-    const x = e.changedTouches[0].clientX;
-    const dist = i => Math.abs(x - (rects[i].left + rects[i].width / 2));
-    const to = [0, 1, 2].reduce((best, i) => dist(i) < dist(best) ? i : best, 0);
-    reset();
-    if (to !== k) blkSwap(k, to);
+    finish();
   });
-  el.addEventListener("touchcancel", reset);
+  /* iPad может прервать касание вместо отпускания — перестановку не теряем */
+  el.addEventListener("touchcancel", () => { if (drag) finish(); else reset(); });
   el.addEventListener("contextmenu", e => e.preventDefault());
 }
 function blkAdd(k){
@@ -2128,7 +2155,7 @@ function blkAdd(k){
     const fam = PREVIEW.on ? PREVIEW.data[nm] : DATA.text[nm];
     ns.fgFamily = nm;
     ns.fgPrev = !!PREVIEW.on;
-    ns.fgIndex = clampIndex(src.fgIndex, fam.list.length);
+    ns.fgIndex = PREVIEW.on ? pvIdx(nm, src.fgIndex) : clampIndex(src.fgIndex, fam.list.length);
     ns.fgCustomHex = null;
   }
   BLK.order = null;
