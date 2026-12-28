@@ -570,7 +570,7 @@
     align-items:center; justify-content:center; }
   .blk-arr:active { opacity:0.7; }
   .blk-arr svg { width:30px; height:14px; display:block; }
-  #fsPrevTools { display:none; position:absolute; right:14px; top:56%; }
+  #fsPrevTools { display:none; position:absolute; right:14px; top:calc(56% + 86px); }
   .stage.fs-mode.blk-multi #fsPrevTools { display:block; }
   .fs-tbtn { display:flex; align-items:center; justify-content:center; position:relative; z-index:20; box-sizing:border-box;
     background:var(--panel-bg); color:var(--ink); border:1px solid #8a8a8a; border-radius:8px; padding:0 14px; height:34px;
@@ -580,26 +580,24 @@
   .fs-tbtn:disabled:active { opacity:1; }
   .fs-tbtn.on { background:#e6e6e6; color:#000000; }
   .fs-tbtn.off { background:#7a7a7a; color:#ffffff; }
-  #fgBackFsBtn { width:44px; padding:0; }
-  #fgBackFsBtn svg { width:30px; height:14px; display:block; }
-  #fsLBtn { position:absolute; right:0; bottom:calc(100% + 28px); white-space:nowrap; }
-  #fsStepBackBtn { display:none; position:absolute; right:66px; top:56%; width:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
+  #fgBackFsBtn, #fsRoundBtn { width:44px; padding:0; background:rgba(0,0,0,0.8); color:#ffffff; }
+  #fgBackFsBtn svg, #fsRoundBtn svg { width:32px; height:20px; display:block; }
+  #fsRoundBtn { display:none; position:absolute; right:0; top:0; }
+  .stage.blk-three #fgBackFsBtn { left:-60px; }
+  .stage.blk-three #fsRoundBtn { display:flex; }
+  #fsLBtn { position:absolute; right:0; bottom:calc(100% + 114px); white-space:nowrap; }
+  #fsStepBackBtn { display:none; position:absolute; right:74px; top:56%; width:44px; height:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
   .stage.fs-mode #fsStepBackBtn { display:flex; }
-  .stage.fs-mode.blk-multi #fsStepBackBtn { top:calc(56% + 62px); }
-  #fsStepBackBtn svg { width:30px; height:14px; display:block; }
-  #fsStepBtn { display:none; position:absolute; right:14px; top:56%; width:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
+  #fsStepBackBtn svg { width:20px; height:20px; display:block; }
+  #fsStepBtn { display:none; position:absolute; right:14px; top:56%; width:44px; height:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
   .stage.fs-mode #fsStepBtn { display:flex; }
-  .stage.fs-mode.blk-multi #fsStepBtn { top:calc(56% + 62px); }
-  #fsStepBtn svg { width:30px; height:14px; display:block; }
-  #fsCycleBtn { display:none; position:absolute; right:62px; top:0; width:34px; padding:0; font-size:22px; font-weight:700; line-height:1; }
-  .stage.blk-three #fsCycleBtn { display:flex; }
+  #fsStepBtn svg { width:20px; height:20px; display:block; }
   .blk-chk { display:none; position:absolute; right:16px; top:15px; width:24px; height:24px; padding:0; box-sizing:border-box;
     border:1px solid #8a8a8a; border-radius:4px; background:var(--panel-bg); cursor:pointer; z-index:2;
     align-items:center; justify-content:center; font-size:15px; line-height:1; }
   .stage.blk-three .blk-chk { display:flex; }
   .blk-chk.on::before { content:""; width:18px; height:18px; background:var(--ink); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; }
   #fgFsPanel.locked { z-index:32; }
-  #fsCycleBtn:not(.on) { background:rgba(0,0,0,0.55); color:rgba(255,255,255,0.28); border-color:rgba(255,255,255,0.25); }
   .mini-l { position:absolute; right:1px; bottom:1px; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
 </style>
 </head>
@@ -634,12 +632,12 @@
           <button id="closeFullscreenBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">✕ Свернуть</button>
           <button id="addToListFsBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">＋ Добавить</button>
         </div>
-        <button type="button" id="fsStepBackBtn" class="fs-tbtn" aria-label="Предыдущий цвет"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M28 7H2M8 2L2 7l6 5"/></svg></button>
-        <button type="button" id="fsStepBtn" class="fs-tbtn" aria-label="Следующий цвет"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h26M22 2l6 5-6 5"/></svg></button>
+        <button type="button" id="fsStepBackBtn" class="fs-tbtn" aria-label="Предыдущий цвет"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M3 10L16 2V18Z"/></svg></button>
+        <button type="button" id="fsStepBtn" class="fs-tbtn" aria-label="Следующий цвет"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M17 10L4 2V18Z"/></svg></button>
         <div id="fsPrevTools">
-          <button type="button" id="fsCycleBtn" class="fs-tbtn" aria-label="По кругу">+</button>
+          <button type="button" id="fsRoundBtn" class="fs-tbtn" aria-label="По кругу"><svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14.5A6 6 0 0 1 9 4H19M16 1l4 3-4 3M27 5.5A6 6 0 0 1 23 16H13M16 13l-4 3 4 3"/></svg></button>
           <button type="button" id="fsLBtn" class="fs-tbtn">L=</button>
-          <button type="button" id="fgBackFsBtn" class="fs-tbtn"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H27M8 2L3 7L8 12M22 2L27 7L22 12"/></svg></button>
+          <button type="button" id="fgBackFsBtn" class="fs-tbtn"><svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5H27M22 1l5 4-5 4M28 15H5M10 11l-5 4 5 4"/></svg></button>
                   </div>
         <div id="fsCounter" class="fs-counter halo-text"></div>
         <div class="fs-color-controls">
@@ -1559,7 +1557,7 @@ function openFs(){
 }
 document.getElementById("openFullscreenBtn").addEventListener("click", openFs);
 document.getElementById("closeFullscreenBtn").addEventListener("click", () => {
-  BLK.snaps = [null]; BLK.cur = 0; BLK.showL = false; BLK.cycle = false; BLK.lock = false;
+  BLK.snaps = [null]; BLK.cur = 0; BLK.showL = false; BLK.lock = false;
   renderBlocks();
   document.getElementById("stage").classList.remove("fs-mode");
   document.getElementById("fsActionsWrap").style.display = "none";
@@ -1994,8 +1992,6 @@ function paintBlock(ui, s, sqMode){
 function renderBlocks(){
   if (!BLK.ready) return;
   const n = BLK.snaps.length;
-  if (n < 3) BLK.cycle = false;
-  document.getElementById("fsCycleBtn").classList.toggle("on", !!BLK.cycle);
   document.querySelectorAll(".blk-chk").forEach(c => c.classList.toggle("on", !!BLK.lock && +c.dataset.k === 0));
   document.getElementById("fgFsPanel").classList.toggle("locked", !!BLK.lock);
   document.getElementById("fgFsRect").style.background = blkHex(fgSnap(activeFrame()));
@@ -2183,9 +2179,9 @@ function blkRemove(j){
   document.getElementById("fgBackFsBtn").addEventListener("click", () => {
     const n = BLK.snaps.length;
     if (n < 2) return;
-    blkSwitch(BLK.cycle && n === 3 ? (BLK.cur + 1) % n : (BLK.cur === 0 ? 1 : 0));
+    blkSwitch(BLK.cur === 0 ? 1 : 0);
   });
-  document.getElementById("fsCycleBtn").addEventListener("click", () => { BLK.cycle = !BLK.cycle; renderBlocks(); });
+  document.getElementById("fsRoundBtn").addEventListener("click", () => { if (BLK.snaps.length === 3) blkSwitch((BLK.cur + 1) % 3); });
   document.getElementById("fsLBtn").addEventListener("click", () => { BLK.showL = !BLK.showL; renderBlocks(); });
 })();
 
