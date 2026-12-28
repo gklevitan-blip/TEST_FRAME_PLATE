@@ -583,16 +583,18 @@
   #fgBackFsBtn { width:44px; padding:0; }
   #fgBackFsBtn svg { width:30px; height:14px; display:block; }
   #fsLBtn { position:absolute; right:0; bottom:calc(100% + 28px); white-space:nowrap; }
+  #fsStepBackBtn { display:none; position:absolute; right:66px; top:56%; width:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
+  .stage.fs-mode #fsStepBackBtn { display:flex; }
+  .stage.fs-mode.blk-multi #fsStepBackBtn { top:calc(56% + 62px); }
+  #fsStepBackBtn svg { width:30px; height:14px; display:block; }
   #fsStepBtn { display:none; position:absolute; right:14px; top:56%; width:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
   .stage.fs-mode #fsStepBtn { display:flex; }
   .stage.fs-mode.blk-multi #fsStepBtn { top:calc(56% + 62px); }
   #fsStepBtn svg { width:30px; height:14px; display:block; }
-  .blk-chk { display:none; position:absolute; right:16px; top:15px; width:24px; height:24px; padding:0; box-sizing:border-box;
-    border:1px solid #8a8a8a; border-radius:4px; background:var(--panel-bg); color:var(--panel-bg); cursor:pointer; z-index:2;
-    align-items:center; justify-content:center; font-size:18px; line-height:1; }
-  .stage.blk-three .blk-chk { display:flex; }
-  .blk-chk.on { background:#8a8a8a; }
-  .blk-chk.on::before { content:"✓"; }
+  #fsCycleBtn { display:none; position:absolute; right:62px; top:0; width:34px; padding:0; font-size:22px; font-weight:700; line-height:1; }
+  .stage.blk-three #fsCycleBtn { display:flex; }
+  #fgFsPanel, .cmp-blk { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:none; }
+  #fgFsPanel.lifted, .cmp-blk.lifted { z-index:40; opacity:0.92; }
   .mini-l { position:absolute; right:1px; bottom:1px; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
 </style>
 </head>
@@ -627,8 +629,10 @@
           <button id="closeFullscreenBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">✕ Свернуть</button>
           <button id="addToListFsBtn" style="background:rgba(0,0,0,0.55); color:#fff; border:1px solid rgba(255,255,255,0.3); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer;">＋ Добавить</button>
         </div>
+        <button type="button" id="fsStepBackBtn" class="fs-tbtn" aria-label="Предыдущий цвет"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M28 7H2M8 2L2 7l6 5"/></svg></button>
         <button type="button" id="fsStepBtn" class="fs-tbtn" aria-label="Следующий цвет"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h26M22 2l6 5-6 5"/></svg></button>
         <div id="fsPrevTools">
+          <button type="button" id="fsCycleBtn" class="fs-tbtn" aria-label="По кругу">+</button>
           <button type="button" id="fsLBtn" class="fs-tbtn">L=</button>
           <button type="button" id="fgBackFsBtn" class="fs-tbtn"><svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7H27M8 2L3 7L8 12M22 2L27 7L22 12"/></svg></button>
                   </div>
@@ -638,7 +642,6 @@
             <button class="fs-rect" id="fgFsRect" type="button"></button>
             <div class="fs-label halo-text">Шрифт</div>
             <div class="fs-panel" id="fgFsPanel">
-              <button type="button" class="blk-chk" data-k="0"></button>
               <select id="fgFsSelect"></select>
               <div class="fs-sw-wrap">
                 <div class="swatch-row" id="fgFsSwatches"></div>
@@ -1185,6 +1188,15 @@ document.getElementById("fsStepBtn").addEventListener("click", (e) => {
   if (!fam) return;
   pickFgSwatch(f.fgCustomHex ? 0 : (clampIndex(f.fgIndex, fam.list.length) + 1) % fam.list.length);
 });
+document.getElementById("fsStepBackBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const f = activeFrame();
+  const data = f.fgPrev ? (PREVIEW.on && PREVIEW.data) : DATA.text;
+  const fam = data && data[f.fgFamily];
+  if (!fam) return;
+  const n = fam.list.length;
+  pickFgSwatch(f.fgCustomHex ? n - 1 : (clampIndex(f.fgIndex, n) - 1 + n) % n);
+});
 function setBgFamily(name){
   const f = activeFrame();
   f.bgFamily = name;
@@ -1528,7 +1540,7 @@ function openFs(){
 }
 document.getElementById("openFullscreenBtn").addEventListener("click", openFs);
 document.getElementById("closeFullscreenBtn").addEventListener("click", () => {
-  BLK.snaps = [null]; BLK.cur = 0; BLK.sel = []; BLK.showL = false;
+  BLK.snaps = [null]; BLK.cur = 0; BLK.showL = false; BLK.cycle = false; BLK.order = null;
   renderBlocks();
   document.getElementById("stage").classList.remove("fs-mode");
   document.getElementById("fsActionsWrap").style.display = "none";
@@ -1571,7 +1583,7 @@ document.addEventListener("keydown", (e) => {
   stage.addEventListener("touchstart", (e) => {
     tracking = false;
     if (!isFsMode() || e.touches.length !== 1) return;
-    if (e.target.closest("#stageTitle, .fs-color-controls, #fsActionsWrap, #fsPrevTools, #fsStepBtn")) return;
+    if (e.target.closest("#stageTitle, .fs-color-controls, #fsActionsWrap, #fsPrevTools, #fsStepBtn, #fsStepBackBtn")) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
     tracking = true;
   }, { passive: true });
@@ -1963,7 +1975,8 @@ function paintBlock(ui, s, sqMode){
 function renderBlocks(){
   if (!BLK.ready) return;
   const n = BLK.snaps.length;
-  if (n < 3) BLK.sel = [];
+  if (n < 3) BLK.cycle = false;
+  document.getElementById("fsCycleBtn").classList.toggle("on", !!BLK.cycle);
   document.getElementById("fgFsRect").style.background = blkHex(fgSnap(activeFrame()));
   paintBlock(BLK.main, blkSnap(0), n === 1 ? "+" : "-");
   document.getElementById("cmpRow").classList.toggle("multi", n > 1);
@@ -1976,7 +1989,6 @@ function renderBlocks(){
   });
   BLK.arrows.forEach((a, i) => { a.style.display = i < n - 1 ? "flex" : "none"; });
   document.getElementById("stage").classList.toggle("blk-three", n === 3);
-  document.querySelectorAll(".blk-chk").forEach(c => c.classList.toggle("on", BLK.sel.includes(+c.dataset.k)));
   document.getElementById("stage").classList.toggle("blk-multi", n > 1);
   document.getElementById("fsLBtn").classList.toggle("on", BLK.showL);
   blkMark();
@@ -2002,6 +2014,10 @@ function shiftFamilies(dir){
     const nm = names[j];
     return Object.assign({}, sn, { fgFamily: nm, fgPrev: !!PREVIEW.on, fgIndex: 0, fgCustomHex: null });
   };
+  if (BLK.order){
+    if (names.length > 3) blkRestoreOrder();
+    else { if (dir > 0) blkRestoreOrder(); return; }
+  }
   const stage = document.getElementById("stage");
   const slotEl = k => k === 0 ? document.getElementById("fgFsPanel") : BLK.cmp[k - 1].blk;
   const n = BLK.snaps.length;
@@ -2026,8 +2042,7 @@ function shiftFamilies(dir){
   BLK.snaps[BLK.cur] = fgSnap(f);
   const nw = move(dir > 0 ? BLK.snaps[n - 1] : BLK.snaps[0]);
   if (dir > 0){ BLK.snaps.shift(); BLK.snaps.push(nw); } else { BLK.snaps.pop(); BLK.snaps.unshift(nw); }
-  BLK.cur = Math.max(0, Math.min(n - 1, BLK.cur - dir));
-  BLK.sel = BLK.sel.map(k => k - dir).filter(k => k >= 0 && k < n);
+  BLK.cur = (PREVIEW.on && PREVIEW.names.length > 3) ? 0 : Math.max(0, Math.min(n - 1, BLK.cur - dir));
   Object.assign(f, BLK.snaps[BLK.cur]);
   syncFgUI(); updateStage(); saveState();
   if (!open || !ghost) return;
@@ -2047,6 +2062,61 @@ function shiftFamilies(dir){
   const ga = ghost.animate([{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(" + gx + "px)", opacity: 0 }], opt);
   ga.onfinish = () => ghost.remove();
 }
+/* временная перестановка трёх семейств пальцем; order[слот] = исходное место */
+function blkSwap(a, b){
+  const f = activeFrame();
+  BLK.snaps[BLK.cur] = fgSnap(f);
+  const order = BLK.order || [0, 1, 2];
+  [order[a], order[b]] = [order[b], order[a]];
+  [BLK.snaps[a], BLK.snaps[b]] = [BLK.snaps[b], BLK.snaps[a]];
+  BLK.order = order.every((v, i) => v === i) ? null : order;
+  if (BLK.cur === a) BLK.cur = b; else if (BLK.cur === b) BLK.cur = a;
+  syncFgUI(); updateStage(); saveState();
+}
+function blkRestoreOrder(){
+  const f = activeFrame();
+  BLK.snaps[BLK.cur] = fgSnap(f);
+  const back = [];
+  BLK.order.forEach((v, k) => { back[v] = BLK.snaps[k]; });
+  BLK.cur = BLK.order[BLK.cur];
+  BLK.snaps = back;
+  BLK.order = null;
+  Object.assign(f, BLK.snaps[BLK.cur]);
+  syncFgUI(); updateStage(); saveState();
+}
+function blkBindDrag(el, k){
+  let timer = 0, drag = false, sx = 0, sy = 0, rects = [];
+  const slot = i => i === 0 ? document.getElementById("fgFsPanel") : BLK.cmp[i - 1].blk;
+  const reset = () => { clearTimeout(timer); drag = false; el.classList.remove("lifted"); el.style.transform = ""; };
+  el.addEventListener("touchstart", e => {
+    reset();
+    if (BLK.snaps.length !== 3 || e.touches.length !== 1 || e.target.closest("select, input")) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(() => {
+      rects = [0, 1, 2].map(i => slot(i).getBoundingClientRect());
+      drag = true;
+      el.classList.add("lifted");
+      el.style.transform = "scale(1.04)";
+    }, 350);
+  }, { passive: true });
+  el.addEventListener("touchmove", e => {
+    const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (!drag){ if (Math.hypot(dx, dy) > 10) clearTimeout(timer); return; }
+    e.preventDefault();
+    el.style.transform = "translate(" + dx + "px," + dy + "px) scale(1.04)";
+  }, { passive: false });
+  el.addEventListener("touchend", e => {
+    if (!drag){ clearTimeout(timer); return; }
+    e.preventDefault(); /* чтобы отпускание не выбрало значение */
+    const x = e.changedTouches[0].clientX;
+    const dist = i => Math.abs(x - (rects[i].left + rects[i].width / 2));
+    const to = [0, 1, 2].reduce((best, i) => dist(i) < dist(best) ? i : best, 0);
+    reset();
+    if (to !== k) blkSwap(k, to);
+  });
+  el.addEventListener("touchcancel", reset);
+  el.addEventListener("contextmenu", e => e.preventDefault());
+}
 function blkAdd(k){
   if (BLK.snaps.length >= 3 || k !== BLK.snaps.length - 1) return;
   const src = blkSnap(k);
@@ -2061,6 +2131,7 @@ function blkAdd(k){
     ns.fgIndex = clampIndex(src.fgIndex, fam.list.length);
     ns.fgCustomHex = null;
   }
+  BLK.order = null;
   BLK.snaps.splice(k + 1, 0, ns);
   renderBlocks();
 }
@@ -2068,6 +2139,7 @@ function blkRemove(j){
   if (j < 1 || j >= BLK.snaps.length) return;
   const f = activeFrame();
   BLK.snaps[BLK.cur] = fgSnap(f);
+  BLK.order = null;
   BLK.snaps.splice(j, 1);
   let c = BLK.cur;
   if (c === j){ c = Math.min(j, BLK.snaps.length - 1); Object.assign(f, BLK.snaps[c]); }
@@ -2098,7 +2170,6 @@ function blkRemove(j){
     blk.className = "cmp-blk";
     blk.style.display = "none";
     blk.innerHTML =
-      '<button type="button" class="blk-chk" data-k="' + k + '"></button>' +
       '<select></select>' +
       '<div class="cmp-sw-wrap"><div class="swatch-row"></div><button type="button" class="blk-sq"></button></div>' +
       '<div class="rainbow-wrap" style="display:none;"><input type="color"></div>';
@@ -2121,6 +2192,8 @@ function blkRemove(j){
       if (k === BLK.snaps.length - 1) blkAdd(k); else blkRemove(k + 1);
     });
   }
+  blkBindDrag(mainPanel, 0);
+  BLK.cmp.forEach((b, i) => blkBindDrag(b.blk, i + 1));
   BLK.ready = true;
 })();
 
@@ -2130,17 +2203,10 @@ function blkRemove(j){
   document.getElementById("fgBackFsBtn").addEventListener("click", () => {
     const n = BLK.snaps.length;
     if (n < 2) return;
-    const pair = BLK.sel.length === 2 ? BLK.sel : [0, 1];
-    blkSwitch(BLK.cur === pair[0] ? pair[1] : pair[0]);
+    blkSwitch(BLK.cycle && n === 3 ? (BLK.cur + 1) % n : (BLK.cur === 0 ? 1 : 0));
   });
+  document.getElementById("fsCycleBtn").addEventListener("click", () => { BLK.cycle = !BLK.cycle; renderBlocks(); });
   document.getElementById("fsLBtn").addEventListener("click", () => { BLK.showL = !BLK.showL; renderBlocks(); });
-  document.querySelectorAll(".blk-chk").forEach(c => c.addEventListener("click", e => {
-    e.stopPropagation();
-    const k = +c.dataset.k, i = BLK.sel.indexOf(k);
-    if (i >= 0) BLK.sel.splice(i, 1);
-    else { BLK.sel.push(k); if (BLK.sel.length > 2) BLK.sel.shift(); }
-    renderBlocks();
-  }));
 })();
 
 /* ---------- family selects (main + fullscreen) ---------- */
@@ -2227,8 +2293,47 @@ previewChk.addEventListener("click", async e => {
     turnOffPreview();
     return;
   }
-  openPreviewPicker();
+  askPreviewSource();
 });
+function previewChoice(text, buttons){
+  const { ov, box, row } = bannerShell();
+  row.style.justifyContent = buttons.length > 1 ? "space-between" : "center";
+  const msg = document.createElement("div");
+  msg.textContent = text; msg.style.marginBottom = "18px";
+  buttons.forEach(b => {
+    /* действие прямо в тапе: iPad открывает Файлы и буфер только так */
+    const el = bannerBtn(b.label, false, () => { ov.remove(); b.act(); });
+    el.style.background = el.style.borderColor = b.color; el.style.color = "#fff";
+    row.appendChild(el);
+  });
+  ov.addEventListener("click", e => { if (e.target === ov) ov.remove(); });
+  box.appendChild(msg); box.appendChild(row); ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+function askPreviewSource(){
+  previewChoice("Из PREVIEW?", [
+    { label: "НЕТ", color: "#c62828", act: openPreviewPicker },
+    { label: "ДА", color: "#1565c0", act: loadPreviewFromClipboard }
+  ]);
+}
+function parsePreviewBuffer(text){
+  let p = null;
+  try { p = JSON.parse(text); } catch(e){ return []; }
+  if (!p || p.type !== "obojm_preview_test" || !Array.isArray(p.families)) return [];
+  return p.families.map(f => ({
+    name: String((f && f.name) || "").trim(),
+    num: Infinity,
+    list: Array.isArray(f && f.list) ? f.list.filter(e => /^[0-9A-Fa-f]{6}:\d+(\.\d+)?$/.test(e)).map(e => e.toUpperCase()) : []
+  })).filter(it => it.name && it.list.length);
+}
+function loadPreviewFromClipboard(){
+  const fail = msg => previewChoice(msg, [{ label: "Файлы", color: "#1565c0", act: openPreviewPicker }]);
+  if (!navigator.clipboard || !navigator.clipboard.readText){ fail("Буфер не прочитан"); return; }
+  navigator.clipboard.readText().then(text => {
+    const items = parsePreviewBuffer(text);
+    if (items.length) applyPreviewItems(items); else fail("В буфере пусто");
+  }, () => fail("Буфер не прочитан"));
+}
 previewAddBtn.addEventListener("click", openPreviewPicker);
 document.getElementById("fgBackBtn").addEventListener("click", swapFgBack);
 previewDelBtn.addEventListener("click", async () => {
@@ -2262,6 +2367,9 @@ previewInp.addEventListener("change", async () => {
     items.push({ name: (m2 ? m2[2] : base).trim(), num: m2 ? parseInt(m2[1], 10) : Infinity, list: list });
   }
   if (!items.length){ showToast("В файлах нет значений"); return; }
+  applyPreviewItems(items);
+});
+function applyPreviewItems(items){
   const first = !PREVIEW.on;
   if (first) PREVIEW.data = {};
   items.forEach(it => {
@@ -2281,7 +2389,7 @@ previewInp.addEventListener("change", async () => {
   }
   buildSelects(); syncFgUI(); syncBgUI(); syncOpacityUI(); applyPlashkaColor(); updateStage(); saveState();
   if (first) openFs();
-});
+}
 
 /* ---------- deleting families (from the reference) ---------- */
 function allFrames(){ return state.frames.concat([state.placeholderSettings]); }

@@ -558,6 +558,15 @@
   </div>
 </div>
 
+<div id="pvExportTargetModal" class="modal-overlay hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+  <div class="modal-box" style="max-width:340px;">
+    <div class="btn-row" style="justify-content:space-between; margin-top:0;">
+      <button class="primary" onclick="pvPickExport('test')">TEST_TITLE</button>
+      <button class="primary" onclick="pvPickExport('base')">BASE</button>
+    </div>
+  </div>
+</div>
+
 <div id="exportConflictModal" class="modal-overlay hidden">
   <div class="modal-box" style="max-width:380px;">
     <div class="hint" id="exportConflictText" style="margin:0 0 16px; font-size:15px; color:var(--ink);"></div>
@@ -597,7 +606,7 @@
       <button type="button" style="margin-right:8px;" onclick="pvUnselectAll()">СНЯТЬ ВЫДЕЛЕНИЯ</button>
       <button type="button" style="margin-right:8px;" onclick="pvcOpen()">СРАВНИТЬ</button>
       
-      <button onclick="pvExport()">ЭКСПОРТ</button>
+      <button onclick="pvExportAsk()">ЭКСПОРТ</button>
       <button onclick="pvDownloadTxt()">Создать txt</button>
     </div>
   </div>
@@ -3831,6 +3840,43 @@ async function arToPreview(){
   arSave(); renderArch();
 }
 /* ---------- Обмен Preview → второй экран ---------- */
+function pvExportAsk(){
+  if(!previewItems.some(s => s.selected)){ showToast('Ничего не отмечено.'); return; }
+  document.getElementById('pvExportTargetModal').classList.remove('hidden');
+}
+function pvPickExport(t){
+  document.getElementById('pvExportTargetModal').classList.add('hidden');
+  if(t === 'base') pvExport(); else pvExportToTest();
+}
+function pvExportToTest(){
+  if(mode === 'plates'){ showToast('В TEST из Preview — только шрифты.'); return; }
+  const chosen = previewItems.filter(s => s.selected);
+  const used = {};
+  const families = chosen.map(s => {
+    const base = pvEffName(s);
+    let name = base, n = 1;
+    while(used[name]) name = base + ' (' + (++n) + ')';
+    used[name] = true;
+    return {name, list: s.rows.map(r => String(r.hex).replace('#','').toUpperCase() + ':' + r.L)};
+  });
+  const text = JSON.stringify({type: 'obojm_preview_test', families});
+  const ok = () => {
+    chosen.forEach(s => { s.selected = false; });
+    savePreview();
+    renderPreview();
+    showToast('В буфере семейств: ' + families.length);
+  };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    let done = false;
+    try{ done = document.execCommand('copy'); }catch(e){}
+    ta.remove();
+    if(done) ok(); else showToast('Не удалось записать в буфер.');
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback); else fallback();
+}
 async function pvExport(){
   const chosen = previewItems.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
