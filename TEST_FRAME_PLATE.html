@@ -593,9 +593,13 @@
   #fsStepBtn svg { width:30px; height:14px; display:block; }
   #fsCycleBtn { display:none; position:absolute; right:62px; top:0; width:34px; padding:0; font-size:22px; font-weight:700; line-height:1; }
   .stage.blk-three #fsCycleBtn { display:flex; }
-  #fgFsPanel, .cmp-blk { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:none; }
-  #fgFsPanel.lifted, .cmp-blk.lifted { z-index:40; opacity:0.92; }
-  #fgFsPanel.drop, .cmp-blk.drop { outline:3px dashed #ffffff; outline-offset:3px; }
+  .blk-chk { display:none; position:absolute; right:16px; top:15px; width:24px; height:24px; padding:0; box-sizing:border-box;
+    border:1px solid #8a8a8a; border-radius:4px; background:var(--panel-bg); cursor:pointer; z-index:2;
+    align-items:center; justify-content:center; font-size:15px; line-height:1; }
+  .stage.blk-three .blk-chk { display:flex; }
+  .blk-chk.on::before { content:""; width:18px; height:18px; background:var(--ink); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; }
+  #fgFsPanel.locked { z-index:32; }
+  #fsCycleBtn:not(.on) { background:rgba(0,0,0,0.55); color:rgba(255,255,255,0.28); border-color:rgba(255,255,255,0.25); }
   .mini-l { position:absolute; right:1px; bottom:1px; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
 </style>
 </head>
@@ -643,6 +647,7 @@
             <button class="fs-rect" id="fgFsRect" type="button"></button>
             <div class="fs-label halo-text">Шрифт</div>
             <div class="fs-panel" id="fgFsPanel">
+              <button type="button" class="blk-chk" data-k="0"></button>
               <select id="fgFsSelect"></select>
               <div class="fs-sw-wrap">
                 <div class="swatch-row" id="fgFsSwatches"></div>
@@ -1554,7 +1559,7 @@ function openFs(){
 }
 document.getElementById("openFullscreenBtn").addEventListener("click", openFs);
 document.getElementById("closeFullscreenBtn").addEventListener("click", () => {
-  BLK.snaps = [null]; BLK.cur = 0; BLK.showL = false; BLK.cycle = false; BLK.order = null;
+  BLK.snaps = [null]; BLK.cur = 0; BLK.showL = false; BLK.cycle = false; BLK.lock = false;
   renderBlocks();
   document.getElementById("stage").classList.remove("fs-mode");
   document.getElementById("fsActionsWrap").style.display = "none";
@@ -1991,6 +1996,8 @@ function renderBlocks(){
   const n = BLK.snaps.length;
   if (n < 3) BLK.cycle = false;
   document.getElementById("fsCycleBtn").classList.toggle("on", !!BLK.cycle);
+  document.querySelectorAll(".blk-chk").forEach(c => c.classList.toggle("on", !!BLK.lock && +c.dataset.k === 0));
+  document.getElementById("fgFsPanel").classList.toggle("locked", !!BLK.lock);
   document.getElementById("fgFsRect").style.background = blkHex(fgSnap(activeFrame()));
   paintBlock(BLK.main, blkSnap(0), n === 1 ? "+" : "-");
   document.getElementById("cmpRow").classList.toggle("multi", n > 1);
@@ -2021,17 +2028,17 @@ function blkSwitch(j, quiet){
 function shiftFamilies(dir){
   const names = PREVIEW.on ? PREVIEW.names : namesAlpha(DATA.text);
   if (!names.length) return;
+  const off = BLK.lock ? 1 : 0;
+  const held = BLK.lock ? (BLK.cur === 0 ? activeFrame().fgFamily : BLK.snaps[0].fgFamily) : null;
+  const pool = names.filter(nm => nm !== held);
+  if (!pool.length) return;
   const fam = nm => PREVIEW.on ? PREVIEW.data[nm] : DATA.text[nm];
   const move = sn => {
-    const i = (sn.fgFamily && !sn.fgCustomHex && !!sn.fgPrev === !!PREVIEW.on) ? names.indexOf(sn.fgFamily) : -1;
-    const j = i < 0 ? (dir > 0 ? 0 : names.length - 1) : (i + dir + names.length) % names.length;
-    const nm = names[j];
+    const i = (sn.fgFamily && !sn.fgCustomHex && !!sn.fgPrev === !!PREVIEW.on) ? pool.indexOf(sn.fgFamily) : -1;
+    const j = i < 0 ? (dir > 0 ? 0 : pool.length - 1) : (i + dir + pool.length) % pool.length;
+    const nm = pool[j];
     return Object.assign({}, sn, { fgFamily: nm, fgPrev: !!PREVIEW.on, fgIndex: PREVIEW.on ? pvIdx(nm, 0) : 0, fgCustomHex: null });
   };
-  if (BLK.order){
-    if (names.length > 3) blkRestoreOrder();
-    else { if (dir > 0) blkRestoreOrder(); return; }
-  }
   const stage = document.getElementById("stage");
   const slotEl = k => k === 0 ? document.getElementById("fgFsPanel") : BLK.cmp[k - 1].blk;
   const n = BLK.snaps.length;
@@ -2041,7 +2048,7 @@ function shiftFamilies(dir){
   let rects = [], ghost = null;
   if (open){
     rects = Array.from({ length: n }, (_, k) => slotEl(k).getBoundingClientRect());
-    const src = slotEl(dir > 0 ? 0 : n - 1), r = rects[dir > 0 ? 0 : n - 1];
+    const src = slotEl(dir > 0 ? off : n - 1), r = rects[dir > 0 ? off : n - 1];
     ghost = src.cloneNode(true);
     ghost.removeAttribute("id");
     ghost.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
@@ -2054,18 +2061,18 @@ function shiftFamilies(dir){
   }
   const f = activeFrame();
   BLK.snaps[BLK.cur] = fgSnap(f);
-  const nw = move(dir > 0 ? BLK.snaps[n - 1] : BLK.snaps[0]);
-  if (dir > 0){ BLK.snaps.shift(); BLK.snaps.push(nw); } else { BLK.snaps.pop(); BLK.snaps.unshift(nw); }
-  BLK.cur = (PREVIEW.on && PREVIEW.names.length > 3) ? 0 : Math.max(0, Math.min(n - 1, BLK.cur - dir));
+  const nw = move(dir > 0 ? BLK.snaps[n - 1] : BLK.snaps[off]);
+  if (dir > 0){ BLK.snaps.splice(off, 1); BLK.snaps.push(nw); } else { BLK.snaps.pop(); BLK.snaps.splice(off, 0, nw); }
+  BLK.cur = (PREVIEW.on && PREVIEW.names.length > 3) ? 0 : (BLK.cur < off ? BLK.cur : Math.max(off, Math.min(n - 1, BLK.cur - dir)));
   Object.assign(f, BLK.snaps[BLK.cur]);
   syncFgUI(); updateStage(); saveState();
   if (!open || !ghost) return;
   const stepL = n > 1 ? rects[1].left - rects[0].left : rects[0].width + 16;
   const stepR = n > 1 ? rects[n - 1].left - rects[n - 2].left : rects[0].width + 16;
   const opt = { duration: 260, easing: "ease-out" };
-  for (let k = 0; k < n; k++){
+  for (let k = off; k < n; k++){
     const from = k + dir, el = slotEl(k);
-    if (from >= 0 && from < n){
+    if (from >= off && from < n){
       el.animate([{ transform: "translateX(" + (rects[from].left - rects[k].left) + "px)" }, { transform: "translateX(0)" }], opt);
     } else {
       const dx = dir > 0 ? stepR : -stepL;
@@ -2076,73 +2083,17 @@ function shiftFamilies(dir){
   const ga = ghost.animate([{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(" + gx + "px)", opacity: 0 }], opt);
   ga.onfinish = () => ghost.remove();
 }
-/* временная перестановка трёх семейств пальцем; order[слот] = исходное место */
-function blkSwap(a, b){
+/* замок: семейство встаёт крайним левым и не участвует в свайпе */
+function blkLock(k){
+  if (BLK.lock && k === 0){ BLK.lock = false; renderBlocks(); return; }
   const f = activeFrame();
   BLK.snaps[BLK.cur] = fgSnap(f);
-  const order = BLK.order || [0, 1, 2];
-  [order[a], order[b]] = [order[b], order[a]];
-  [BLK.snaps[a], BLK.snaps[b]] = [BLK.snaps[b], BLK.snaps[a]];
-  BLK.order = order.every((v, i) => v === i) ? null : order;
-  if (BLK.cur === a) BLK.cur = b; else if (BLK.cur === b) BLK.cur = a;
+  const curSnap = BLK.snaps[BLK.cur];
+  const [sn] = BLK.snaps.splice(k, 1);
+  BLK.snaps.unshift(sn);
+  BLK.cur = BLK.snaps.indexOf(curSnap);
+  BLK.lock = true;
   syncFgUI(); updateStage(); saveState();
-}
-function blkRestoreOrder(){
-  const f = activeFrame();
-  BLK.snaps[BLK.cur] = fgSnap(f);
-  const back = [];
-  BLK.order.forEach((v, k) => { back[v] = BLK.snaps[k]; });
-  BLK.cur = BLK.order[BLK.cur];
-  BLK.snaps = back;
-  BLK.order = null;
-  Object.assign(f, BLK.snaps[BLK.cur]);
-  syncFgUI(); updateStage(); saveState();
-}
-function blkBindDrag(el, k){
-  let timer = 0, drag = false, sx = 0, sy = 0, dx = 0, to = k, rects = [];
-  const slot = i => i === 0 ? document.getElementById("fgFsPanel") : BLK.cmp[i - 1].blk;
-  const reset = () => {
-    clearTimeout(timer); drag = false; el.style.transform = "";
-    [0, 1, 2].forEach(i => slot(i).classList.remove("lifted", "drop"));
-  };
-  /* цель — по смещению самого блока: достаточно сдвинуть на треть пути к соседу */
-  const target = () => {
-    const pitch = rects[1].left - rects[0].left;
-    const step = Math.sign(dx) * Math.floor(Math.abs(dx) / pitch + 2 / 3);
-    return Math.max(0, Math.min(2, k + step));
-  };
-  const finish = () => {
-    const dest = to;
-    reset();
-    if (dest !== k) blkSwap(k, dest);
-  };
-  el.addEventListener("touchstart", e => {
-    reset();
-    if (BLK.snaps.length !== 3 || e.touches.length !== 1 || e.target.closest("select, input")) return;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; to = k;
-    timer = setTimeout(() => {
-      rects = [0, 1, 2].map(i => slot(i).getBoundingClientRect());
-      drag = true;
-      el.classList.add("lifted");
-      el.style.transform = "scale(1.04)";
-    }, 350);
-  }, { passive: true });
-  el.addEventListener("touchmove", e => {
-    const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
-    if (!drag){ if (Math.hypot(mx, my) > 10) clearTimeout(timer); return; }
-    e.preventDefault();
-    dx = mx; to = target();
-    [0, 1, 2].forEach(i => slot(i).classList.toggle("drop", i === to && i !== k));
-    el.style.transform = "translate(" + mx + "px," + my + "px) scale(1.04)";
-  }, { passive: false });
-  el.addEventListener("touchend", e => {
-    if (!drag){ clearTimeout(timer); return; }
-    e.preventDefault(); /* чтобы отпускание не выбрало значение */
-    finish();
-  });
-  /* iPad может прервать касание вместо отпускания — перестановку не теряем */
-  el.addEventListener("touchcancel", () => { if (drag) finish(); else reset(); });
-  el.addEventListener("contextmenu", e => e.preventDefault());
 }
 function blkAdd(k){
   if (BLK.snaps.length >= 3 || k !== BLK.snaps.length - 1) return;
@@ -2158,7 +2109,6 @@ function blkAdd(k){
     ns.fgIndex = PREVIEW.on ? pvIdx(nm, src.fgIndex) : clampIndex(src.fgIndex, fam.list.length);
     ns.fgCustomHex = null;
   }
-  BLK.order = null;
   BLK.snaps.splice(k + 1, 0, ns);
   renderBlocks();
 }
@@ -2166,7 +2116,7 @@ function blkRemove(j){
   if (j < 1 || j >= BLK.snaps.length) return;
   const f = activeFrame();
   BLK.snaps[BLK.cur] = fgSnap(f);
-  BLK.order = null;
+  if (j === 0 || BLK.snaps.length <= 3) BLK.lock = false;
   BLK.snaps.splice(j, 1);
   let c = BLK.cur;
   if (c === j){ c = Math.min(j, BLK.snaps.length - 1); Object.assign(f, BLK.snaps[c]); }
@@ -2197,6 +2147,7 @@ function blkRemove(j){
     blk.className = "cmp-blk";
     blk.style.display = "none";
     blk.innerHTML =
+      '<button type="button" class="blk-chk" data-k="' + k + '"></button>' +
       '<select></select>' +
       '<div class="cmp-sw-wrap"><div class="swatch-row"></div><button type="button" class="blk-sq"></button></div>' +
       '<div class="rainbow-wrap" style="display:none;"><input type="color"></div>';
@@ -2219,8 +2170,10 @@ function blkRemove(j){
       if (k === BLK.snaps.length - 1) blkAdd(k); else blkRemove(k + 1);
     });
   }
-  blkBindDrag(mainPanel, 0);
-  BLK.cmp.forEach((b, i) => blkBindDrag(b.blk, i + 1));
+  document.querySelectorAll(".blk-chk").forEach(c => c.addEventListener("click", e => {
+    e.stopPropagation();
+    blkLock(+c.dataset.k);
+  }));
   BLK.ready = true;
 })();
 
