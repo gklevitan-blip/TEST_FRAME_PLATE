@@ -1174,6 +1174,24 @@ function pvKeep(f){
   const fam = PREVIEW.data[f.fgFamily];
   if (fam) PV_PICK.set(f.fgFamily, hexRaw(fam.list[clampIndex(f.fgIndex, fam.list.length)]));
 }
+/* позиция, выбранная в крайнем левом семействе, ставится всей обойме Preview */
+let PV_POS = null;
+function pvSpread(idx){
+  PV_POS = idx;
+  PREVIEW.names.forEach(nm => {
+    const fam = PREVIEW.data[nm];
+    if (fam && fam.list.length) PV_PICK.set(nm, hexRaw(fam.list[Math.min(idx, fam.list.length - 1)]));
+  });
+  BLK.snaps.forEach((s, k) => {
+    if (k === BLK.cur || !s || !s.fgPrev || s.fgCustomHex) return;
+    const fam = PREVIEW.data[s.fgFamily];
+    if (fam) s.fgIndex = Math.min(idx, fam.list.length - 1);
+  });
+}
+function pvPicked(f){
+  pvKeep(f);
+  if (PREVIEW.on && f.fgPrev && !f.fgCustomHex && !BLK.cur && PREVIEW.data[f.fgFamily]) pvSpread(f.fgIndex);
+}
 function pvIdx(name, fallback){
   const fam = PREVIEW.on && PREVIEW.data[name];
   if (!fam) return fallback;
@@ -1189,7 +1207,7 @@ function swapFgBack(){
   const cur = fgSnap(f);
   Object.assign(f, b);
   FG_BACK.set(f, cur);
-  pvKeep(f);
+  pvPicked(f);
   syncFgUI(); updateStage(); saveState();
 }
 function pickFgSwatch(idx){
@@ -1197,7 +1215,7 @@ function pickFgSwatch(idx){
   fgRemember(f);
   f.fgIndex = idx;
   f.fgCustomHex = null;
-  pvKeep(f);
+  pvPicked(f);
   syncFgUI(); updateStage(); saveState();
 }
 document.getElementById("fsStepBtn").addEventListener("click", (e) => {
@@ -2348,6 +2366,13 @@ previewInp.addEventListener("change", async () => {
   applyPreviewItems(items);
 });
 function applyPreviewItems(items){
+  setTimeout(() => {
+    if (PV_POS === null || !PREVIEW.on) return;
+    PREVIEW.names.forEach(nm => {
+      const fam = PREVIEW.data[nm];
+      if (fam && fam.list.length && !PV_PICK.has(nm)) PV_PICK.set(nm, hexRaw(fam.list[Math.min(PV_POS, fam.list.length - 1)]));
+    });
+  }, 0);
   const first = !PREVIEW.on;
   if (first) PREVIEW.data = {};
   items.forEach(it => {
