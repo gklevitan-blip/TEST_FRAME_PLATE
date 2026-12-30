@@ -120,7 +120,7 @@
   .note-row{display:flex; gap:8px; align-items:flex-start; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; line-height:1.4;}
   .note-row .nt{flex:1; word-break:break-word;}
   .note-row button{padding:2px 9px; flex:none;}
-  #cmpGrid{display:grid; gap:10px; padding-top:54px; align-items:start; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch;}
+  #cmpGrid{display:grid; gap:0; justify-content:start; padding-top:54px; align-items:start; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch;}
   #cmpGrid::-webkit-scrollbar{display:none;}
   #cmpGrid .cmp-col{scroll-snap-align:start;}
   .cmp-arrow{width:32px; height:32px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:8px; opacity:.55;}
@@ -129,11 +129,21 @@
   #cmpMkBox{height:44px; padding:0 18px; font-size:14px; border-radius:8px;}
   #cmpScreen.box-mode #cmpMkBox{display:none;}
   .cmp-col{min-width:0;}
-  .cmp-col .hint{margin:0 0 4px; font-size:11px; white-space:normal;}
+  .cmp-col .hint{margin:0 0 4px; padding:0 9px; font-size:11px; white-space:normal; width:0; min-width:100%; box-sizing:border-box;}
   .cmp-col table{font-size:12px; width:auto;}
   .cmp-col th, .cmp-col td{padding:2px 9px;}
   .cmp-col .swatch{width:22px; height:22px; display:block;}
   td.sv{white-space:nowrap; width:1%; padding-left:6px; padding-right:6px;}
+  .sv-track{display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch;}
+  .sv-track::-webkit-scrollbar{display:none;}
+  .sv-slide{flex:0 0 100%; min-width:0; position:relative; scroll-snap-align:start; scroll-snap-stop:always;}
+  #rightCol{position:relative;}
+  .sv-x{position:absolute; top:4px; right:4px; width:44px; height:44px; padding:0; font-size:28px; line-height:1;}
+  #saNearBtn, .sv-nav button{background:var(--ok-green); border-color:var(--ok-green); color:#fff;}
+  .sv-nav{display:flex; gap:12px;}
+  .sv-nav.hidden{display:none;}
+  .sv-nav button{height:36px; min-width:44px; padding:0 14px; display:flex; align-items:center; justify-content:center;}
+  .sv-nav button:disabled{opacity:.25;}
   .result{margin-top:12px; padding:12px; background:#22262c; border-radius:8px; font-size:13px;}
   .result b{font-size:15px;}
   .hint{font-size:12px; color:var(--dim); margin-top:6px;}
@@ -150,6 +160,8 @@
   #endCItems button{display:block; width:100%; margin-bottom:8px; padding:11px 10px; text-align:left; white-space:pre; font-family:ui-monospace,Menlo,monospace;}
   #pvcBar{position:sticky; top:0; z-index:30; display:flex; justify-content:center; align-items:center; min-height:56px; margin-bottom:22px; background:var(--bg);}
   #pvcCloseBtn{position:absolute; right:0; top:6px;}
+  /* от ✕ — два промежутка между полосками (38px × 2) */
+  #pvcViewBtn{position:absolute; right:calc(44px + 76px); top:6px; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center;}
   #pvcRestore{position:absolute; left:0; top:6px; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center;}
   #pvcRestore:disabled{opacity:.3;}
   #pvcContainer .set-block{margin-bottom:38px;}
@@ -388,6 +400,10 @@
       <button type="button" id="archOpenBtn" onclick="openArch()">Архив</button>
       <button type="button" id="notesOpenBtn" onclick="openNotes()">Заметки</button>
     </div>
+    <div id="svNav" class="sv-nav hidden">
+      <button type="button" id="svPrev" onclick="svGo(-1)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17 4v16L5 12z"/></svg></button>
+      <button type="button" id="svNext" onclick="svGo(1)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l12-8z"/></svg></button>
+    </div>
     <button type="button" id="previewOpenBtn" class="primary" onclick="openPreview()">Previews</button>
   </div>
   </div>
@@ -544,7 +560,7 @@
     <div class="btn-row" style="justify-content:space-between;">
       <button type="button" onclick="closeSA()">Отмена</button>
       <button type="button" id="saNearBtn" class="hidden" onclick="applySANearest()">Применить</button>
-      <button type="button" id="saRunBtn" class="primary" onclick="runSA()">Применить</button>
+      <button type="button" id="saRunBtn" class="primary" onclick="clearTimeout(saDryTimer); runSA()">Применить</button>
     </div>
   </div>
 </div>
@@ -616,6 +632,7 @@
   <div id="pvcBar">
     <button type="button" id="pvcRestore" title="вернуть" onclick="pvcRestoreOrder()" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 6h18M6 12h12M9 18h6"/></svg></button>
     <button type="button" id="pvcAdd" onclick="pvcAddMore()">ДОБАВИТЬ</button>
+    <button type="button" id="pvcViewBtn" onclick="pvcTable()"></button>
     <button type="button" class="sq-close" id="pvcCloseBtn" onclick="pvcClose()">✕</button>
   </div>
   <div id="pvcContainer"></div>
@@ -1007,13 +1024,23 @@ function buildCompare(hues){
 function renderCompareCols(cols, p){
   const showCR = (mode === 'fonts' && !!findRefPlateSet()) || (mode === 'plates' && document.getElementById('fontChk').checked && !!findRefFontSet());
   const grid = document.getElementById('cmpGrid');
-  grid.style.gridTemplateColumns = 'repeat(' + cols.length + ', minmax(max-content, 1fr))';
+  grid.style.gridTemplateColumns = 'repeat(' + cols.length + ', max-content)';
   cmpCols = cols; cmpParams = p || {}; cmpShowCR = showCR; cmpSel = new Set();
+  // таблицы из полосок: если S = 100 везде, колонки S нет
+  const showS = !cmpFromBox || cols.some(c => c.rows.some(r => {
+    const sat = c.sat !== undefined ? c.sat : cmpParams.sat;
+    return Number(r.sOv !== undefined ? r.sOv : Math.round((sat === undefined ? 1 : sat) * 100)) !== 100;
+  }));
   grid.innerHTML = cols.map((c, ci) => {
-    let html = '<div class="cmp-col"><div class="hint">' + (c.name ? '<b>' + escHtml(c.name) + '</b> — ' : '') + summaryLine(c.hue, c.maxVal !== undefined ? c.maxVal : p.maxVal, c.rows, c.sat !== undefined ? c.sat : p.sat, c.step) + '</div>';
-    html += '<table><tr><th>№</th><th></th><th>HEX</th><th>L</th><th>CIE L*</th><th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
+    // таблица из полосок: в заголовке только название и hue
+    const head = cmpFromBox
+      ? (c.name ? '<b>' + escHtml(c.name) + '</b> — ' : '') + 'hue=' + escHtml(String(c.hue))
+      : summaryLine(c.hue, c.maxVal !== undefined ? c.maxVal : p.maxVal, c.rows, c.sat !== undefined ? c.sat : p.sat, c.step);
+    const sat = c.sat !== undefined ? c.sat : p.sat;
+    let html = '<div class="cmp-col"><div class="hint">' + head + '</div>';
+    html += '<table><tr><th>№</th><th></th><th>HEX</th><th>L</th>' + (showS ? '<th>' + (cmpFromBox ? 'S' : 'CIE L*') + '</th>' : '') + '<th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
     c.rows.forEach((r, i) => {
-      html += `<tr><td>${i+1}</td><td><span class="swatch sel" data-c="${ci}" data-i="${i}" style="background:#${r.hex}" onclick="cmpToggle(this)"></span></td><td>${r.hex}</td><td>${r.L}</td><td>${r.real.toFixed(1)}</td><td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
+      html += `<tr><td>${i+1}</td><td><span class="swatch sel" data-c="${ci}" data-i="${i}" style="background:#${r.hex}" onclick="cmpToggle(this)"></span></td><td>${r.hex}</td><td>${r.L}</td>` + (showS ? `<td>${cmpFromBox ? sCell(r, sat) : r.real.toFixed(1)}</td>` : '') + `<td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
     });
     return html + '</table></div>';
   }).join('');
@@ -1028,12 +1055,7 @@ function renderCompareCols(cols, p){
 function cmpLayout(){
   const g = document.getElementById('cmpGrid');
   const n = cmpCols.length;
-  if(!n || g.clientWidth === 0) return;
-  g.style.gridTemplateColumns = 'repeat(' + n + ', max-content)';
-  const nat = [...g.querySelectorAll('.cmp-col')].map(c => c.offsetWidth);
-  const k = Math.min(n, 3);
-  const base = Math.floor((g.clientWidth - 10 * (k - 1)) / k);
-  g.style.gridTemplateColumns = nat.map(w => Math.max(w, base) + 'px').join(' ');
+  if(n) g.style.gridTemplateColumns = 'repeat(' + n + ', max-content)';
 }
 function cmpArrows(){
   const g = document.getElementById('cmpGrid');
@@ -1424,6 +1446,7 @@ function openSA(){
   document.getElementById('saStep').focus();
 }
 function closeSA(){
+  clearTimeout(saDryTimer);
   saPending = null; saCtx = null;
   document.getElementById('saModal').classList.add('hidden');
 }
@@ -1505,22 +1528,24 @@ function saSimulate(ctx, band, dir){
   }
   return {ask: true};
 }
-function runSA(){
+// dry — только посчитать число вариантов для надписи на кнопке
+function runSA(dry){
   if(!lastRows || lastRows.length < 2) return;
+  const say = dry ? () => {} : showToast, msg = dry ? () => {} : saMessage;
   const rows = lastRows;
   const step = saNum('saStep');
   const last = saNum('saLast');
-  if((step !== null && isNaN(step)) || (last !== null && isNaN(last))){ showToast('Введите числа, например 0,5.'); return; }
+  if((step !== null && isNaN(step)) || (last !== null && isNaN(last))){ say('Введите числа, например 0,5.'); return; }
   const start = saNum('saStart');
-  if(start !== null && isNaN(start)){ showToast('Введите числа, например 0,5.'); return; }
-  if(step === null && last === null && start === null){ showToast('Задайте контраст.'); return; }
+  if(start !== null && isNaN(start)){ say('Введите числа, например 0,5.'); return; }
+  if(step === null && last === null && start === null){ say('Задайте контраст.'); return; }
   // взаимная проверка полей: шаг — не двузначный, финиш — не с нуля
   const stepTxt = document.getElementById('saStep').value.trim(), lastTxt = document.getElementById('saLast').value.trim();
   if((step !== null && stepTxt.split(/[.,]/)[0].replace(/^[+-]/, '').length >= 2) || (last !== null && lastTxt.charAt(0) === '0')){
-    saMessage('Ошибка ввода');
+    msg('Ошибка ввода');
     return;
   }
-  if(step !== null || last !== null) saMemory = step !== null ? {id: 'saStep', text: document.getElementById('saStep').value} : {id: 'saLast', text: document.getElementById('saLast').value};
+  if(!dry && (step !== null || last !== null)) saMemory = step !== null ? {id: 'saStep', text: document.getElementById('saStep').value} : {id: 'saLast', text: document.getElementById('saLast').value};
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   const sList = [];
   for(let v = 10; v <= 99; v++) sList.push(v);
@@ -1544,34 +1569,45 @@ function runSA(){
   const keepStart = start !== null && (start !== cur0 || rows[0].sOv !== undefined) ? start : (rows[0].sOv !== undefined ? cur0 : null);
   saCtx = {rows: [row0, ...rows.slice(1)], step, last, start: keepStart, note, gen, sList, c0: saR1(contrastRef(row0.hex))};
   if(step === null && last === null){
+    if(dry) return;
     applySA(rows.slice(1).map(r => r.sOv !== undefined ? r.sOv : gen));
     closeSA();
-    showToast(note || 'S подобраны.');
+    say(note || 'S подобраны.');
     return;
   }
   const res = saSimulate(saCtx, 0.05);
-  if(!res.ask){ saFinish(res); return; }
+  if(!res.ask){ if(!dry) saFinish(res); return; }
   let list = [-1, 0, 1].map(dir => saSimulate(saCtx, 0.1, dir)).filter(r => !r.ask);
   list = list.filter((r, i) => list.findIndex(x => x.picks.join() === r.picks.join()) === i);
-  if(!list.length){ saMessage('С отклонением 0,1 не выходит.'); return; }
+  if(!list.length){ msg('С отклонением 0,1 не выходит.'); return; }
   if(saCtx.last !== null){
     const err = r => { const d = Math.abs(r.lastC - saCtx.last); return d <= 0.05 + 1e-9 ? 0 : d; };
     const best = Math.min(...list.map(err));
     list = list.filter(r => err(r) <= best + 1e-9);
     if(best > 0){
+      const far = `Финишный контраст ${saCtx.last.toFixed(1)} недостижим, получается ${list[0].lastC.toFixed(1)}. `;
+      if(list.length > 1){ saOffer(list, far); return; }
+      if(dry) return;
+      document.getElementById('saNearBtn').textContent = 'Применить';
       saPending = list;
-      saMessage(`Финишный контраст ${saCtx.last.toFixed(1)} недостижим, получается ${list[0].lastC.toFixed(1)}.`);
+      msg(`Финишный контраст ${saCtx.last.toFixed(1)} недостижим, получается ${list[0].lastC.toFixed(1)}.`);
       saButtons('confirm');
       return;
     }
   }
+  if(dry){ if(list.length > 1) saOffer(list, ''); return; }
   saUse(list);
 }
 let saAuto = false;   // повтор SA после «Построить»: несколько вариантов сами в Previews не уходят
 function saUse(list){
   if(list.length === 1){ saFinish(list[0]); return; }
-  if(saAuto){ saMessage('Вариантов: ' + list.length + '.'); saButtons('normal'); return; }
-  addVariants(list);
+  saOffer(list, '');
+}
+function saOffer(list, text){
+  saPending = list;
+  saMessage(text + 'Вариантов: ' + list.length + '.');
+  document.getElementById('saNearBtn').textContent = 'Посмотреть';
+  saButtons('confirm');
 }
 function saRows(rows, picks){
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
@@ -1597,14 +1633,50 @@ function saBest(list){
   const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
   return ranks.reduce((best, r, i) => cmp(r, ranks[best]) > 0 ? i : best, 0);
 }
+let saDryTimer = 0;
+document.getElementById('saRow').addEventListener('input', () => {
+  clearTimeout(saDryTimer);
+  saPending = null; saButtons('normal'); saMessage('');
+  saDryTimer = setTimeout(() => runSA(true), 500);
+});
+let saView = null;   // варианты SA, пока не отправлены в Previews
 function addVariants(list){
   if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
-  const base = lastRows, undo = sUndo.slice();
-  const stem = nameStem(pvNumberName(lastHue, null));
-  const made = list.map(v => saRows(base, v.picks));
-  saKeep = {step: saCtx.step, last: saCtx.last, start: saCtx.start, hue: lastHue, mode};
   if(selMode){ selMode = false; selChecked.clear(); updateSelUI(); }
-  const fresh = made.map(rows => ({rows, sig: computeSignature(lastHue, lastMaxVal, rows, lastSat)}))
+  saView = {base: lastRows, items: list.map(v => saRows(lastRows, v.picks)), idx: 0,
+            keep: {step: saCtx.step, last: saCtx.last, start: saCtx.start, hue: lastHue, mode}};
+  closeSA();
+  rerenderTable();
+  document.getElementById('genOut').scrollIntoView({block: 'nearest'});
+}
+// стрелки живут вне блока таблицы: убираются, как только просмотр вариантов ушёл из него
+new MutationObserver(() => document.getElementById('svNav').classList.toggle('hidden', !svSlide() || saView.items.length < 2))
+  .observe(document.getElementById('genOut'), {childList: true});
+function svSlide(){ return document.querySelector('#genOut .sv-track'); }
+function svArrows(){
+  const t = svSlide();
+  if(!t || !saView) return;
+  if(t.clientWidth) saView.idx = Math.round(t.scrollLeft / t.clientWidth);
+  document.getElementById('svPrev').disabled = saView.idx <= 0;
+  document.getElementById('svNext').disabled = saView.idx >= saView.items.length - 1;
+}
+function svGo(d){
+  const t = svSlide();
+  if(t) t.scrollTo({left: (saView.idx + d) * t.clientWidth, behavior: 'smooth'});
+}
+function svRemove(i){
+  if(!saView || saView.items.length < 2) return;
+  saView.items.splice(i, 1);
+  saView.idx = Math.min(saView.idx, saView.items.length - 1);
+  rerenderTable();
+}
+function svApply(){
+  if(!saView || saView.base !== lastRows) return;
+  if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
+  const view = saView, base = lastRows, undo = sUndo.slice();
+  const stem = nameStem(pvNumberName(lastHue, null));
+  saKeep = view.keep;
+  const fresh = view.items.map(rows => ({rows, sig: computeSignature(lastHue, lastMaxVal, rows, lastSat)}))
     .filter(v => !previewItems.some(x => !x.guest && x.sig === v.sig));
   const best = fresh.length > 1 ? saBest(fresh.map(v => v.rows)) : -1;
   let firstId = null;
@@ -1617,8 +1689,8 @@ function addVariants(list){
     if(firstId === null) firstId = id;
   });
   lastRows = base; sUndo = undo;
-  closeSA();
-  if(!n){ showToast('Такие ряды уже есть в Previews.'); return; }
+  saView = null;
+  if(!n){ rerenderTable(); showToast('Такие ряды уже есть в Previews.'); return; }
   savePreview();
   if(returned) exitReturn();
   clearFirstScreen();
@@ -1637,6 +1709,7 @@ function saFinish(res){
   const f1 = v => v.toFixed(1);
   if(saCtx.last !== null && Math.abs(res.lastC - saCtx.last) > 0.05 + 1e-9){
     saPending = res.picks;
+    document.getElementById('saNearBtn').textContent = 'Применить';
     saMessage(`Финишный контраст ${f1(saCtx.last)} недостижим, получается ${f1(res.lastC)}.`);
     saButtons('confirm');
     return;
@@ -1884,21 +1957,41 @@ function cancelBuild(){
   updateBuildBtn();
 }
 
-function renderTable(hue, maxVal, rows, sat, step){
-  endCHide();
+function sCell(r, sat){
+  if(r.sOv !== undefined) return '<b>' + r.sOv + '</b>';
+  return String(Math.round((sat === undefined ? 1 : sat) * 100));
+}
+function genTable(hue, maxVal, rows, sat, step, picking){
   let html = `<div class="hint" style="margin-bottom:8px;">${srcBadge()}${summaryLine(hue, maxVal, rows, sat, step)}</div>`;
   const showCR = (mode === 'fonts' && !!findRefPlateSet()) || (mode === 'plates' && document.getElementById('fontChk').checked && !!findRefFontSet());
-  const anyS = selMode || rows.some(r => r.sOv !== undefined);
+  const anyS = picking || rows.some(r => r.sOv !== undefined);
   html += '<table><tr><th>№</th>' + (anyS ? '<th></th>' : '') + '<th></th><th>HEX</th><th>L</th><th>CIE L*</th><th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
   rows.forEach((r, i) => {
-    const sw = selMode
+    const sw = picking
       ? `<span class="swatch sel${selChecked.has(i) ? ' on' : ''}" style="background:#${r.hex}" onclick="toggleSel(${i}, this)"></span>`
       : `<span class="swatch" style="background:#${r.hex}"></span>`;
     html += `<tr><td>${i+1}</td>` + (anyS ? `<td class="sv">${r.sOv !== undefined ? 'S' + r.sOv : ''}</td>` : '') + `<td>${sw}</td><td>${r.hex}</td><td>${r.L}</td><td>${r.real.toFixed(1)}</td><td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
   });
-  html += '</table>';
+  return html + '</table>';
+}
+function renderTable(hue, maxVal, rows, sat, step){
+  endCHide();
+  if(saView && (saView.base !== rows || selMode)) saView = null;
+  let html;
+  if(saView){
+    const many = saView.items.length > 1;
+    html = '<div class="sv-track">' + saView.items.map((v, i) =>
+        `<div class="sv-slide">${genTable(hue, maxVal, v, sat, step, false)}</div>`).join('') +
+      '</div>' + (many ? '<button type="button" class="sv-x" onclick="svRemove(saView.idx)" title="убрать">✕</button>' : '');
+  } else html = genTable(hue, maxVal, rows, sat, step, selMode);
   document.getElementById('genOut').innerHTML = html;
-  document.getElementById('addBtn').disabled = (!!returned && !returned.open) || !!(pvEdit && pvEdit.guest);
+  if(saView){
+    const t = svSlide();
+    t.scrollLeft = saView.idx * t.clientWidth;
+    t.addEventListener('scroll', svArrows);
+    svArrows();
+  }
+  document.getElementById('addBtn').disabled = !!saView || (!!returned && !returned.open) || !!(pvEdit && pvEdit.guest);
   document.getElementById('revertBtn').disabled = !(pvEdit && pvEdit.src);
   updateSUndoUI();
 }
@@ -3038,6 +3131,7 @@ function pvFocusId(){
 }
 async function sendToPreview(){
   if(!lastRows) return;
+  if(saView && saView.base === lastRows){ svApply(); return; }
   if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
   const fromReturn = !!returned;
   if(selMode){ selMode = false; selChecked.clear(); updateSelUI(); }
@@ -3330,7 +3424,18 @@ function pvcSortState(){
   pvcIds = cur;
   document.getElementById('pvcRestore').disabled = same;
 }
+function pvcTable(){
+  const items = pvcIds.map(pvcItem).filter(Boolean);
+  if(!items.length){ showToast('Нет семейств.'); return; }
+  cmpFromBox = true;
+  renderCompareCols(items.map(s => {
+    if(s.guest) guestSov(s);
+    const m = /\bS=(\d+(?:\.\d+)?)/.exec(String(s.paramsText || '').replace(/<[^>]*>/g, ''));
+    return {hue: s.hue, rows: s.rows, step: s.step, maxVal: s.maxVal, sat: s.sat !== undefined ? s.sat : m ? m[1] / 100 : undefined, name: pvEffName(s)};
+  }), {});
+}
 function pvcRender(){
+  document.getElementById('pvcViewBtn').innerHTML = BX_ICON_GRID;
   pvcSortState();
   const c = pvcCrDef();
   document.getElementById('pvcContainer').innerHTML = pvcIds.map(id => {
