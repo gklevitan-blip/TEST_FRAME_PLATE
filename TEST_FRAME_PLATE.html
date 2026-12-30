@@ -852,6 +852,12 @@ const PLACEHOLDER_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
 
 function hexOf(entry){ return "#" + entry.split(":")[0]; }
 function lOf(entry){ return entry.split(":")[1]; }
+/* запись Mix-блока из Генератора: HEX:L:hue:C */
+function mixInfo(entry){
+  const p = entry.split(":");
+  return p.length === 4 ? "hue=" + p[2] + " · L=" + p[1] + " · C° " + p[3] : "";
+}
+function isMixFam(fam){ return !!(fam && fam.list.length && mixInfo(fam.list[0])); }
 function hexRaw(entry){ return entry.split(":")[0]; }
 function hexToRgb(hex){
   const h = hex.replace("#","");
@@ -1185,12 +1191,12 @@ function pvSpread(idx){
   BLK.snaps.forEach((s, k) => {
     if (k === BLK.cur || !s || !s.fgPrev || s.fgCustomHex) return;
     const fam = PREVIEW.data[s.fgFamily];
-    if (fam) s.fgIndex = Math.min(idx, fam.list.length - 1);
+    if (fam && !isMixFam(fam)) s.fgIndex = Math.min(idx, fam.list.length - 1);
   });
 }
 function pvPicked(f){
   pvKeep(f);
-  if (PREVIEW.on && f.fgPrev && !f.fgCustomHex && !BLK.cur && PREVIEW.data[f.fgFamily]) pvSpread(f.fgIndex);
+  if (PREVIEW.on && f.fgPrev && !f.fgCustomHex && !BLK.cur && PREVIEW.data[f.fgFamily] && !isMixFam(PREVIEW.data[f.fgFamily])) pvSpread(f.fgIndex);
 }
 function pvIdx(name, fallback){
   const fam = PREVIEW.on && PREVIEW.data[name];
@@ -1346,7 +1352,9 @@ function fgLabel(full){
   if (f.fgCustomHex) return "RGB_" + currentFgHex().replace("#","").toUpperCase() + (full ? " [" + hlsInfo(currentFgHex()) + "]" : " [" + hexHls(currentFgHex()).hue + "°]");
   const list = fgFam(f).list;
   const idx = clampIndex(f.fgIndex, list.length);
-  return f.fgFamily + "_" + currentFgHex().replace("#","").toUpperCase() + " (" + fgNum(f, list, idx) + ")";
+  const mix = mixInfo(list[idx]);
+  if (mix && !full) return mix;
+  return f.fgFamily + "_" + currentFgHex().replace("#","").toUpperCase() + " (" + fgNum(f, list, idx) + ")" + (mix ? " [" + mix + "]" : "");
 }
 
 function relLum(hex){
@@ -2319,7 +2327,7 @@ function parsePreviewBuffer(text){
   return p.families.map(f => ({
     name: String((f && f.name) || "").trim(),
     num: Infinity,
-    list: Array.isArray(f && f.list) ? f.list.filter(e => /^[0-9A-Fa-f]{6}:\d+(\.\d+)?$/.test(e)).map(e => e.toUpperCase()) : []
+    list: Array.isArray(f && f.list) ? f.list.filter(e => /^[0-9A-Fa-f]{6}:\d+(\.\d+)?(:\d+(\.\d+)?:\d+)?$/.test(e)).map(e => e.toUpperCase()) : []
   })).filter(it => it.name && it.list.length);
 }
 function loadPreviewFromClipboard(){
@@ -2765,7 +2773,7 @@ async function importFamilies(text){
   for (const f of p.families){
     const name = String((f && f.name) || "").trim();
     const list = Array.isArray(f && f.list)
-      ? f.list.filter(e => /^[0-9A-Fa-f]{6}:\d+(\.\d+)?$/.test(e)).map(e => e.toUpperCase())
+      ? f.list.filter(e => /^[0-9A-Fa-f]{6}:\d+(\.\d+)?(:\d+(\.\d+)?:\d+)?$/.test(e)).map(e => e.toUpperCase())
       : [];
     if (!name || !list.length) continue;
     let finalName = name;

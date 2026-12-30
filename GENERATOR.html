@@ -581,6 +581,15 @@
   </div>
 </div>
 
+<div id="pvMixModal" class="modal-overlay hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+  <div class="modal-box" style="max-width:340px;">
+    <div style="margin-bottom:18px; text-align:center;">MIX_блок?</div>
+    <div style="display:flex; justify-content:space-between; gap:24px;">
+      <button type="button" onclick="pvPickMix(false)">Нет</button>
+      <button type="button" class="primary" onclick="pvPickMix(true)">Да</button>
+    </div>
+  </div>
+</div>
 <div id="pvExportTargetModal" class="modal-overlay hidden" onclick="if(event.target===this) this.classList.add('hidden')">
   <div class="modal-box" style="max-width:340px;">
     <div class="btn-row" style="justify-content:space-between; margin-top:0;">
@@ -3263,18 +3272,36 @@ function pvHexSet(on){
 }
 function pvHexToggle(){ pvHexSet(!pvHex); renderPreview(); }
 function pvHexCheck(key, on){ if(on) pvHex.add(key); else pvHex.delete(key); }
-// отмеченные hex одним семейством <имя>_mix; имя из списка у всех должно совпадать
-function pvHexMix(){
-  const picked = [], names = [];
-  previewItems.forEach(s => s.rows.forEach((r, i) => {
-    if(!pvHex.has(s.id + ':' + i)) return;
-    picked.push(r);
-    const n = rootName(pvEffName(s));
-    if(!names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n);
+// номер позиции для MIX: имён больше одного и у всех отмеченных один номер, иначе null
+function pvHexMixPos(){
+  const pos = new Set(), names = new Set();
+  previewItems.forEach(x => x.rows.forEach((r, i) => {
+    if(!pvHex.has(x.id + ':' + i)) return;
+    pos.add(i);
+    names.add(rootName(pvEffName(x)).toLowerCase());
   }));
+  return names.size > 1 && pos.size === 1 ? [...pos][0] : null;
+}
+// для TEST: всё отмеченное — один блок MIX_<номер>, порядок по hue, затем по L; запись HEX:L:hue:C
+function pvHexBlock(){
+  const picked = [];
+  previewItems.forEach(x => x.rows.forEach((r, i) => { if(pvHex.has(x.id + ':' + i)) picked.push({hue: Number(x.hue), r}); }));
   if(!picked.length){ showToast('Ничего не отмечено.'); return null; }
-  if(names.length > 1){ showToast('Разные имена: ' + names.join(', ')); return null; }
-  return {name: names[0] + (mode === 'subs' ? SUB_SFX : '') + '_mix', rows: picked};
+  picked.sort((a, b) => (a.hue - b.hue) || (b.r.L - a.r.L));
+  return {name: 'MIX_' + (pvHexMixPos() + 1), list: picked.map(p =>
+    String(p.r.hex).replace('#','').toUpperCase() + ':' + p.r.L + ':' + p.hue + ':' + Math.round(p.r.C))};
+}
+// отмеченные hex: по одному семейству <имя>_mix на каждое имя из списка
+function pvHexMix(){
+  const groups = new Map();
+  previewItems.forEach(x => x.rows.forEach((r, i) => {
+    if(!pvHex.has(x.id + ':' + i)) return;
+    const n = rootName(pvEffName(x)), key = n.toLowerCase();
+    if(!groups.has(key)) groups.set(key, {name: n + (mode === 'subs' ? SUB_SFX : '') + '_mix', rows: []});
+    groups.get(key).rows.push(r);
+  }));
+  if(!groups.size){ showToast('Ничего не отмечено.'); return null; }
+  return [...groups.values()];
 }
 function pvHexClear(){ pvHex.clear(); renderPreview(); }
 function pvToggle(id){
@@ -3980,7 +4007,11 @@ async function arToPreview(){
 }
 /* ---------- Обмен Preview → второй экран ---------- */
 function pvExportAsk(){
-  if(pvHex){ pvExportToTest(); return; }
+  if(pvHex){
+    if(mode !== 'plates' && pvHexMixPos() !== null) document.getElementById('pvMixModal').classList.remove('hidden');
+    else pvExportToTest(false);
+    return;
+  }
   if(!previewItems.some(s => s.selected)){ showToast('Ничего не отмечено.'); return; }
   document.getElementById('pvExportTargetModal').classList.remove('hidden');
 }
@@ -3988,14 +4019,19 @@ function pvPickExport(t){
   document.getElementById('pvExportTargetModal').classList.add('hidden');
   if(t === 'base') pvExport(); else pvExportToTest();
 }
-function pvExportToTest(){
+function pvPickMix(yes){
+  document.getElementById('pvMixModal').classList.add('hidden');
+  pvExportToTest(yes);
+}
+function pvExportToTest(asBlock){
   if(mode === 'plates'){ showToast('В TEST из Preview — только шрифты.'); return; }
-  const mix = pvHex ? pvHexMix() : null;
-  if(pvHex && !mix) return;
-  const chosen = mix ? [mix] : previewItems.filter(s => s.selected);
+  const mix = pvHex && asBlock ? pvHexBlock() : null;
+  const named = pvHex && !asBlock ? pvHexMix() : null;
+  if(pvHex && !mix && !named) return;
+  const chosen = mix ? [mix] : named || previewItems.filter(s => s.selected);
   const used = {};
-  const families = chosen.map(s => {
-    const base = mix ? mix.name : pvEffName(s);
+  const families = mix ? [mix] : chosen.map(s => {
+    const base = named ? s.name : pvEffName(s);
     let name = base, n = 1;
     while(used[name]) name = base + ' (' + (++n) + ')';
     used[name] = true;
@@ -4003,7 +4039,7 @@ function pvExportToTest(){
   });
   const text = JSON.stringify({type: 'obojm_preview_test', families});
   const ok = () => {
-    if(mix){ pvHexClear(); showToast('В буфере: ' + mix.name); return; }
+    if(pvHex){ pvHexClear(); showToast(mix ? 'В буфере: ' + mix.name : 'В буфере семейств: ' + families.length); return; }
     chosen.forEach(s => { s.selected = false; });
     savePreview();
     renderPreview();
@@ -4122,7 +4158,22 @@ async function processBaseImport(text){
 function pvDownloadTxt(){
   if(pvHex){
     const mix = pvHexMix();
-    if(mix){ triggerDownload(mix.name + '.txt', rowsToText(mix.rows)); pvHexClear(); }
+    if(!mix) return;
+    if(mix.length === 1 || typeof JSZip === 'undefined'){
+      mix.forEach(m => triggerDownload(m.name + '.txt', rowsToText(m.rows)));
+      pvHexClear();
+      return;
+    }
+    const z = new JSZip();
+    mix.forEach(m => z.file(m.name + '.txt', rowsToText(m.rows)));
+    z.generateAsync({type: 'blob'}).then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = zipName().replace(/^HUE_/, 'MIX_');
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      pvHexClear();
+    }).catch(() => showToast('Ошибка при создании архива.'));
     return;
   }
   const chosen = previewItems.filter(s => s.selected);
