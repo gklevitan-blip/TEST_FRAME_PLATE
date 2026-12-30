@@ -42,7 +42,14 @@
     width:5px; height:10px; border:solid #fff; border-width:0 2px 2px 0;
     transform:rotate(45deg);
   }
-  .set-header input[type=checkbox]{width:16px; height:16px;}
+  .set-header input[type=checkbox], .hex-chk{width:16px; height:16px;}
+  .hex-chk:checked::after{left:4px; top:1px; width:4px; height:8px;}
+  .strip > div > .hex-chk{position:absolute; top:4px; right:4px; margin:0;}
+  #pvHexBtn.on{background:var(--ok-green); border-color:var(--ok-green); color:#fff;}
+  /* выбор HEX: остальные тапы заблокированы */
+  body.hex-mode #previewScreen button:not(#pvHexBtn):not(#pvExpBtn):not(#pvTxtBtn),
+  body.hex-mode #previewScreen .set-header input, body.hex-mode #previewScreen .cr-inp,
+  body.hex-mode #pvFloatClose, body.hex-mode #floatL{pointer-events:none; opacity:.35;}
   .set-header input[type=checkbox]:checked::after{left:4px; top:1px; width:4px; height:8px;}
   .row{display:flex; gap:10px; flex-wrap:wrap;}
   .s-btn{padding:7px 0; width:32px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; border-radius:8px; background:var(--accent); border-color:var(--accent); color:#fff;}
@@ -622,8 +629,9 @@
       <button type="button" style="margin-right:8px;" onclick="pvUnselectAll()">СНЯТЬ ВЫДЕЛЕНИЯ</button>
       <button type="button" style="margin-right:8px;" onclick="pvcOpen()">СРАВНИТЬ</button>
       
-      <button onclick="pvExportAsk()">ЭКСПОРТ</button>
-      <button onclick="pvDownloadTxt()">Создать txt</button>
+      <button type="button" id="pvExpBtn" style="margin-right:8px;" onclick="pvExportAsk()">ЭКСПОРТ</button>
+      <button type="button" id="pvHexBtn" style="margin-right:8px;" onclick="pvHexToggle()">HEX</button>
+      <button type="button" id="pvTxtBtn" onclick="pvDownloadTxt()">Создать txt</button>
     </div>
   </div>
   <div id="previewContainer" style="margin-top:38px;"></div>
@@ -1026,8 +1034,8 @@ function renderCompareCols(cols, p){
   const grid = document.getElementById('cmpGrid');
   grid.style.gridTemplateColumns = 'repeat(' + cols.length + ', max-content)';
   cmpCols = cols; cmpParams = p || {}; cmpShowCR = showCR; cmpSel = new Set();
-  // таблицы из полосок: если S = 100 везде, колонки S нет
-  const showS = !cmpFromBox || cols.some(c => c.rows.some(r => {
+  // если S = 100 везде, колонки S нет
+  const showS = cols.some(c => c.rows.some(r => {
     const sat = c.sat !== undefined ? c.sat : cmpParams.sat;
     return Number(r.sOv !== undefined ? r.sOv : Math.round((sat === undefined ? 1 : sat) * 100)) !== 100;
   }));
@@ -1038,9 +1046,9 @@ function renderCompareCols(cols, p){
       : summaryLine(c.hue, c.maxVal !== undefined ? c.maxVal : p.maxVal, c.rows, c.sat !== undefined ? c.sat : p.sat, c.step);
     const sat = c.sat !== undefined ? c.sat : p.sat;
     let html = '<div class="cmp-col"><div class="hint">' + head + '</div>';
-    html += '<table><tr><th>№</th><th></th><th>HEX</th><th>L</th>' + (showS ? '<th>' + (cmpFromBox ? 'S' : 'CIE L*') + '</th>' : '') + '<th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
+    html += '<table><tr><th>№</th><th></th><th>HEX</th><th>L</th>' + (showS ? '<th>S</th>' : '') + '<th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
     c.rows.forEach((r, i) => {
-      html += `<tr><td>${i+1}</td><td><span class="swatch sel" data-c="${ci}" data-i="${i}" style="background:#${r.hex}" onclick="cmpToggle(this)"></span></td><td>${r.hex}</td><td>${r.L}</td>` + (showS ? `<td>${cmpFromBox ? sCell(r, sat) : r.real.toFixed(1)}</td>` : '') + `<td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
+      html += `<tr><td>${i+1}</td><td><span class="swatch sel" data-c="${ci}" data-i="${i}" style="background:#${r.hex}" onclick="cmpToggle(this)"></span></td><td>${r.hex}</td><td>${r.L}</td>` + (showS ? `<td>${sCell(r, sat)}</td>` : '') + `<td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
     });
     return html + '</table></div>';
   }).join('');
@@ -3193,6 +3201,7 @@ function pvIsBase(s){
 }
 function openPreview(focusId){
   if(returned){ showToast('Сначала завершите возврат.'); return; }
+  pvHexSet(false);
   document.getElementById('selectScreen').classList.add('hidden');
   document.getElementById('resultScreen').classList.add('hidden');
   document.getElementById('previewScreen').classList.remove('hidden');
@@ -3205,6 +3214,7 @@ function openPreview(focusId){
   if(fid !== null && fid !== undefined) scrollToEl('pvblock-' + fid);
 }
 function closePreview(){
+  pvHexSet(false);
   pvcReset();
   document.getElementById('previewScreen').classList.add('hidden');
   document.getElementById('pvFloatClose').classList.add('hidden');
@@ -3245,7 +3255,30 @@ function pvSetCr(id, v){
   if(+t === def) delete pvStripCr[id]; else pvStripCr[id] = +t;
   renderPreview();
 }
+let pvHex = null; // выбор отдельных hex: Set ключей «id:позиция», null — режим выключен
+function pvHexSet(on){
+  pvHex = on ? new Set() : null;
+  document.body.classList.toggle('hex-mode', on);
+  document.getElementById('pvHexBtn').classList.toggle('on', on);
+}
+function pvHexToggle(){ pvHexSet(!pvHex); renderPreview(); }
+function pvHexCheck(key, on){ if(on) pvHex.add(key); else pvHex.delete(key); }
+// отмеченные hex одним семейством <имя>_mix; имя из списка у всех должно совпадать
+function pvHexMix(){
+  const picked = [], names = [];
+  previewItems.forEach(s => s.rows.forEach((r, i) => {
+    if(!pvHex.has(s.id + ':' + i)) return;
+    picked.push(r);
+    const n = rootName(pvEffName(s));
+    if(!names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n);
+  }));
+  if(!picked.length){ showToast('Ничего не отмечено.'); return null; }
+  if(names.length > 1){ showToast('Разные имена: ' + names.join(', ')); return null; }
+  return {name: names[0] + (mode === 'subs' ? SUB_SFX : '') + '_mix', rows: picked};
+}
+function pvHexClear(){ pvHex.clear(); renderPreview(); }
 function pvToggle(id){
+  if(pvHex) return;
   if(pvExpanded.has(id)){ pvExpanded.delete(id); delete pvStripCr[id]; } else pvExpanded.add(id);
   renderPreview();
 }
@@ -3573,6 +3606,7 @@ function renderPreview(){
       let inner = '';
       if(isOpen && i === retAt) inner += `<button type="button" class="prv-ret" onclick="event.stopPropagation(); pvReturn(${s.id})"><svg width="24" height="16" viewBox="0 0 24 16" fill="currentColor"><path d="M10 0L0 8l10 8v-5.5h14v-5H10z"/></svg></button>`;
       if(crIdx !== null && i === winAt && !(isOpen && i === retAt)) inner += `<span class="cr-win" onclick="event.stopPropagation()"><input type="number" class="cr-inp" step="1" value="${crIdx}" onclick="event.stopPropagation()" oninput="pvLiveCr(${s.id}, this.value)" onchange="pvSetCr(${s.id}, this.value)"></span>`;
+      if(pvHex) inner = `<input type="checkbox" class="hex-chk" ${pvHex.has(s.id + ':' + i) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="pvHexCheck('${s.id}:${i}', this.checked)">`;
       return `<div style="background:#${r.hex}">${inner}${lNumHtml(r)}</div>`;
     }).join('');
     const detail = isOpen ? detailTable(s.rows, pvStripCr[s.id]) : '';
@@ -3946,6 +3980,7 @@ async function arToPreview(){
 }
 /* ---------- Обмен Preview → второй экран ---------- */
 function pvExportAsk(){
+  if(pvHex){ pvExportToTest(); return; }
   if(!previewItems.some(s => s.selected)){ showToast('Ничего не отмечено.'); return; }
   document.getElementById('pvExportTargetModal').classList.remove('hidden');
 }
@@ -3955,10 +3990,12 @@ function pvPickExport(t){
 }
 function pvExportToTest(){
   if(mode === 'plates'){ showToast('В TEST из Preview — только шрифты.'); return; }
-  const chosen = previewItems.filter(s => s.selected);
+  const mix = pvHex ? pvHexMix() : null;
+  if(pvHex && !mix) return;
+  const chosen = mix ? [mix] : previewItems.filter(s => s.selected);
   const used = {};
   const families = chosen.map(s => {
-    const base = pvEffName(s);
+    const base = mix ? mix.name : pvEffName(s);
     let name = base, n = 1;
     while(used[name]) name = base + ' (' + (++n) + ')';
     used[name] = true;
@@ -3966,6 +4003,7 @@ function pvExportToTest(){
   });
   const text = JSON.stringify({type: 'obojm_preview_test', families});
   const ok = () => {
+    if(mix){ pvHexClear(); showToast('В буфере: ' + mix.name); return; }
     chosen.forEach(s => { s.selected = false; });
     savePreview();
     renderPreview();
@@ -4082,6 +4120,11 @@ async function processBaseImport(text){
   return true;
 }
 function pvDownloadTxt(){
+  if(pvHex){
+    const mix = pvHexMix();
+    if(mix){ triggerDownload(mix.name + '.txt', rowsToText(mix.rows)); pvHexClear(); }
+    return;
+  }
   const chosen = previewItems.filter(s => s.selected);
   if(!chosen.length){ showToast('Ничего не отмечено.'); return; }
   const fname = s => (s.name ? s.name : fallbackName(s.hue)) + (s.guest ? pvFileSfx(s) : '') + '.txt';
