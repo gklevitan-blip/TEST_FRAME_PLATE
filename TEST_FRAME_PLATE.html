@@ -600,6 +600,20 @@
   .stage.blk-three .blk-chk { display:flex; }
   .blk-chk.on::before { content:""; width:18px; height:18px; background:var(--ink); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; }
   #fgFsPanel.locked { z-index:32; }
+  /* ---------- только режим MIX-блока ---------- */
+  .stage.fs-mode.mix-mode #fgFsPanel { transform:translate(var(--mx,0px), var(--my,0px)) scale(1.5); transform-origin:top left; touch-action:none; }
+  .stage.fs-mode.mix-mode.mix-open #fsPrevTools { display:block; }
+  /* шире квадрат, чтобы L/hue помещались тем же шрифтом; «+» — своей строкой */
+  .stage.fs-mode.mix-mode #fgFsSwatches { gap:5px; }
+  .stage.fs-mode.mix-mode #fgFsSwatches .mini { width:38px; }
+  /* на экране шрифт на 2px крупнее обычного: размер поделён на масштаб 1.5 */
+  .stage.fs-mode.mix-mode #fgFsPanel select { font-size:calc(16px / 1.5); }
+  .stage.fs-mode.mix-mode #fgFsPanel .mini-l { font-size:calc(13px / 1.5); right:1px; letter-spacing:-0.6px; }
+  .stage.fs-mode.mix-mode #blkSq0 { display:none; }
+  .stage.fs-mode.mix-mode #fsPrevTools #fgBackFsBtn { visibility:hidden; }
+  .fs-2 { display:none; position:absolute; top:calc(56% + 86px); width:44px; height:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
+  .stage.fs-mode.mix-mode .fs-2 { display:flex; }
+  .fs-2 svg { width:24px; height:20px; display:block; }
   .mini-l { position:absolute; right:1px; bottom:1px; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
 </style>
 </head>
@@ -636,6 +650,8 @@
         </div>
         <button type="button" id="fsStepBackBtn" class="fs-tbtn" aria-label="Предыдущий цвет"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M3 10L16 2V18Z"/></svg></button>
         <button type="button" id="fsStepBtn" class="fs-tbtn" aria-label="Следующий цвет"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M17 10L4 2V18Z"/></svg></button>
+        <button type="button" id="fsAllBackBtn" class="fs-tbtn fs-2" style="right:74px;" aria-label="Назад по всему блоку"><svg viewBox="0 0 24 20" fill="currentColor"><path d="M1 10L12 3V17ZM12 10L23 3V17Z"/></svg></button>
+        <button type="button" id="fsAllBtn" class="fs-tbtn fs-2" style="right:14px;" aria-label="Вперёд по всему блоку"><svg viewBox="0 0 24 20" fill="currentColor"><path d="M23 10L12 3V17ZM12 10L1 3V17Z"/></svg></button>
         <div id="fsPrevTools">
           <button type="button" id="fsRoundBtn" class="fs-tbtn" aria-label="Блок слева"><svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M29 10H3M10 4l-7 6 7 6"/></svg></button>
           <button type="button" id="fsLBtn" class="fs-tbtn">L=</button>
@@ -1153,7 +1169,8 @@ function renderSwatchRow(container, familyName, obj, activeIdx, onPick, showL){
     if (showL){
       const t = document.createElement("span");
       t.className = "mini-l";
-      t.textContent = lOf(entry);
+      const p = entry.split(":");
+      t.textContent = p.length === 4 ? p[1] + "/" + p[2] : lOf(entry);
       t.style.color = simpleLuma(hex) > 128 ? "#000000" : "#ffffff";
       div.appendChild(t);
     }
@@ -1230,6 +1247,7 @@ document.getElementById("fsStepBtn").addEventListener("click", (e) => {
   const data = f.fgPrev ? (PREVIEW.on && PREVIEW.data) : DATA.text;
   const fam = data && data[f.fgFamily];
   if (!fam) return;
+  if (isMixMode()){ mixStepHue(fam, 1); return; }
   pickFgSwatch(f.fgCustomHex ? 0 : (clampIndex(f.fgIndex, fam.list.length) + 1) % fam.list.length);
 });
 document.getElementById("fsStepBackBtn").addEventListener("click", (e) => {
@@ -1238,9 +1256,49 @@ document.getElementById("fsStepBackBtn").addEventListener("click", (e) => {
   const data = f.fgPrev ? (PREVIEW.on && PREVIEW.data) : DATA.text;
   const fam = data && data[f.fgFamily];
   if (!fam) return;
+  if (isMixMode()){ mixStepHue(fam, -1); return; }
   const n = fam.list.length;
   pickFgSwatch(f.fgCustomHex ? n - 1 : (clampIndex(f.fgIndex, n) - 1 + n) % n);
 });
+function mixStepAll(dir){
+  const f = activeFrame(), fam = PREVIEW.data[f.fgFamily], n = fam.list.length;
+  pickFgSwatch((clampIndex(f.fgIndex, n) + dir + n) % n);
+}
+function mixHueList(fam){
+  const hue = e => e.split(":")[2];
+  const cur = hue(fam.list[clampIndex(activeFrame().fgIndex, fam.list.length)]);
+  return fam.list.map((e, i) => i).filter(i => hue(fam.list[i]) === cur);
+}
+function mixStepHue(fam, dir){
+  const list = mixHueList(fam);
+  if (list.length < 2) return;
+  const at = list.indexOf(clampIndex(activeFrame().fgIndex, fam.list.length));
+  pickFgSwatch(list[(at + dir + list.length) % list.length]);
+}
+function isMixMode(){
+  const f = activeFrame();
+  return !!(PREVIEW.on && f && f.fgPrev && !f.fgCustomHex && BLK.snaps.length === 1 && isMixFam(PREVIEW.data[f.fgFamily]));
+}
+// MIX-блок один: при входе в режим он открыт сразу
+let MIX_SHOWN = false;
+function mixAutoOpen(now){
+  if (now === MIX_SHOWN) return;
+  MIX_SHOWN = now;
+  if (now) setTimeout(() => {
+    if (!document.getElementById("fgFsPanel").classList.contains("open")) toggleFsPanel("fgFsPanel", "bgFsPanel");
+  }, 0);
+}
+function mixUI(){
+  const stage = document.getElementById("stage"), on = isMixMode();
+  stage.classList.toggle("mix-mode", on);
+  mixAutoOpen(on && isFsMode());
+  stage.classList.toggle("mix-open", document.getElementById("fgFsPanel").classList.contains("open"));
+  const one = on && mixHueList(PREVIEW.data[activeFrame().fgFamily]).length < 2;
+  document.getElementById("fsStepBtn").disabled = one;
+  document.getElementById("fsStepBackBtn").disabled = one;
+}
+document.getElementById("fsAllBtn").addEventListener("click", e => { e.stopPropagation(); mixStepAll(1); });
+document.getElementById("fsAllBackBtn").addEventListener("click", e => { e.stopPropagation(); mixStepAll(-1); });
 function setBgFamily(name){
   const f = activeFrame();
   f.bgFamily = name;
@@ -1628,7 +1686,7 @@ document.addEventListener("keydown", (e) => {
   stage.addEventListener("touchstart", (e) => {
     tracking = false;
     if (!isFsMode() || e.touches.length !== 1) return;
-    if (e.target.closest("#stageTitle, .fs-color-controls, #fsActionsWrap, #fsPrevTools, #fsStepBtn, #fsStepBackBtn")) return;
+    if (e.target.closest("#stageTitle, .fs-color-controls, #fsActionsWrap, #fsPrevTools, #fsStepBtn, #fsStepBackBtn, .fs-2")) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
     tracking = true;
   }, { passive: true });
@@ -2037,6 +2095,7 @@ function renderBlocks(){
   document.getElementById("stage").classList.toggle("blk-multi", n > 1);
   document.getElementById("fsLBtn").classList.toggle("on", BLK.showL);
   blkMark();
+  mixUI();
 }
 function blkSwitch(j, quiet){
   if (j === BLK.cur || j < 0 || j >= BLK.snaps.length) return;
@@ -2070,7 +2129,7 @@ function shiftFamilies(dir){
   stage.querySelectorAll(".blk-ghost").forEach(g => g.remove());
   for (let k = 0; k < n; k++) slotEl(k).getAnimations().forEach(a => a.cancel());
   let rects = [], ghost = null;
-  if (open){
+  if (open && !stage.classList.contains("mix-mode")){
     rects = Array.from({ length: n }, (_, k) => slotEl(k).getBoundingClientRect());
     const src = slotEl(dir > 0 ? off : n - 1), r = rects[dir > 0 ? off : n - 1];
     ghost = src.cloneNode(true);
@@ -2199,6 +2258,35 @@ function blkRemove(j){
     blkLock(+c.dataset.k);
   }));
   BLK.ready = true;
+  const st = document.getElementById("stage");
+  let wasFs = false;
+  new MutationObserver(() => { const fs = st.classList.contains("fs-mode"); if (fs !== wasFs){ wasFs = fs; mixUI(); } })
+    .observe(st, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(() => { if (mainPanel.classList.contains("open") !== document.getElementById("stage").classList.contains("mix-open")) mixUI(); })
+    .observe(mainPanel, { attributes: true, attributeFilter: ["class"] });
+  let drag = null, moved = false, mx = 0, my = 0;
+  mainPanel.addEventListener("pointerdown", e => {
+    moved = false;
+    if (!document.getElementById("stage").classList.contains("mix-mode") || e.target.closest("select, input")) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, mx: mx, my: my, r: mainPanel.getBoundingClientRect() };
+  });
+  window.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    let dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) < 8) return;
+    moved = true;
+    // блок не уходит за края экрана
+    dx = Math.max(-drag.r.left, Math.min(dx, window.innerWidth - drag.r.right));
+    dy = Math.max(-drag.r.top, Math.min(dy, window.innerHeight - drag.r.bottom));
+    mx = drag.mx + dx; my = drag.my + dy;
+    mainPanel.style.setProperty("--mx", mx + "px");
+    mainPanel.style.setProperty("--my", my + "px");
+  });
+  const stop = () => { drag = null; };
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+  // после перетаскивания тап по цвету или кнопке не срабатывает
+  window.addEventListener("click", e => { if (moved && mainPanel.contains(e.target)){ e.stopPropagation(); e.preventDefault(); } moved = false; }, true);
 })();
 
 (function(){
