@@ -598,7 +598,7 @@
     border:1px solid #8a8a8a; border-radius:4px; background:var(--panel-bg); cursor:pointer; z-index:2;
     align-items:center; justify-content:center; font-size:15px; line-height:1; }
   .stage.blk-three .blk-chk { display:flex; }
-  .blk-chk.on::before { content:""; width:18px; height:18px; background:var(--ink); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .blk-chk.on::before, #mixLock.on::before { content:""; width:18px; height:18px; background:var(--ink); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.4' d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat; }
   #fgFsPanel.locked { z-index:32; }
   /* ---------- только режим MIX-блока ---------- */
   .stage.fs-mode.mix-mode #fgFsPanel { transform:translate(var(--mx,0px), var(--my,0px)) scale(1.5); transform-origin:top left; touch-action:none; }
@@ -614,6 +614,10 @@
   .fs-2 { display:none; position:absolute; top:calc(56% + 86px); width:44px; height:44px; padding:0; background:rgba(0,0,0,0.55); color:#fff; border-color:rgba(255,255,255,0.3); }
   .stage.fs-mode.mix-mode .fs-2 { display:flex; }
   .fs-2 svg { width:24px; height:20px; display:block; }
+  #mixHead { display:none; align-items:center; justify-content:space-between; background:var(--panel-bg); color:var(--ink); border:1px solid var(--panel-line); border-radius:8px; padding:4px 6px 4px 10px; font-size:calc(16px / 1.5); }
+  .stage.fs-mode.mix-mode #mixHead { display:flex; }
+  .stage.fs-mode.mix-mode #fgFsSelect { display:none; }
+  #mixLock { display:flex; align-items:center; justify-content:center; width:22px; height:22px; padding:0; box-sizing:border-box; border:1px solid #8a8a8a; border-radius:4px; background:var(--panel-bg); }
   .mini-l { position:absolute; right:1px; bottom:1px; font-size:12px; line-height:1; font-variant-numeric:tabular-nums; pointer-events:none; }
 </style>
 </head>
@@ -665,6 +669,7 @@
             <div class="fs-panel" id="fgFsPanel">
               <button type="button" class="blk-chk" data-k="0"></button>
               <select id="fgFsSelect"></select>
+              <div id="mixHead"><span id="mixName"></span><button type="button" id="mixLock" aria-label="Замок"></button></div>
               <div class="fs-sw-wrap">
                 <div class="swatch-row" id="fgFsSwatches"></div>
                 <button type="button" class="blk-sq" id="blkSq0"></button>
@@ -1159,11 +1164,14 @@ function renderSwatchRow(container, familyName, obj, activeIdx, onPick, showL){
     const div = document.createElement("div");
     div.className = "mini";
     div.style.background = hex;
-    if (idx === activeIdx) {
+    // замок MIX: метки стоят на всех закреплённых, тап закрепляет и открепляет
+    const locked = container.id === "fgFsSwatches" && mixLocked(familyName);
+    if (locked ? MIX.pins.has(entry) : idx === activeIdx) {
       div.classList.add("selected");
       const light = simpleLuma(hex) > 128;
       div.style.setProperty("--corner-color", light ? "#000000" : "#FFFFFF");
       div.style.setProperty("--corner-halo", light ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.9)");
+      if (locked && idx !== activeIdx) div.style.setProperty("--corner-color", "#8a8a8a");
     }
     div.title = hexRaw(entry) + "  L=" + lOf(entry);
     if (showL){
@@ -1174,7 +1182,7 @@ function renderSwatchRow(container, familyName, obj, activeIdx, onPick, showL){
       t.style.color = simpleLuma(hex) > 128 ? "#000000" : "#ffffff";
       div.appendChild(t);
     }
-    div.onclick = () => onPick(idx);
+    div.onclick = locked ? () => mixPinTap(idx) : () => onPick(idx);
     container.appendChild(div);
   });
 }
@@ -1260,7 +1268,32 @@ document.getElementById("fsStepBackBtn").addEventListener("click", (e) => {
   const n = fam.list.length;
   pickFgSwatch(f.fgCustomHex ? n - 1 : (clampIndex(f.fgIndex, n) - 1 + n) % n);
 });
+const MIX = { lock: false, fam: null, pins: new Set() };
+function mixLocked(name){ return MIX.lock && MIX.fam === name; }
+function mixPinned(fam){ return fam.list.map((e, i) => i).filter(i => MIX.pins.has(fam.list[i])); }
+function mixStepPins(fam, dir){
+  const list = mixPinned(fam);
+  if (list.length < 2) return;
+  const at = list.indexOf(clampIndex(activeFrame().fgIndex, fam.list.length));
+  pickFgSwatch(at < 0 ? list[0] : list[(at + dir + list.length) % list.length]);
+}
+function mixPinTap(idx){
+  const fam = PREVIEW.data[activeFrame().fgFamily], entry = fam.list[idx];
+  if (!MIX.pins.delete(entry)) MIX.pins.add(entry);
+  const list = mixPinned(fam);
+  if (list.length) pickFgSwatch(list[0]);
+  renderBlocks();
+}
+function mixSetLock(on){
+  const f = activeFrame(), fam = PREVIEW.data[f.fgFamily];
+  const first = on ? undefined : mixPinned(fam)[0];
+  MIX.lock = on; MIX.fam = on ? f.fgFamily : null; MIX.pins.clear();
+  if (first !== undefined) pickFgSwatch(first);   // остаётся один — первый из закреплённых
+  renderBlocks();
+}
+document.getElementById("mixLock").addEventListener("click", () => mixSetLock(!MIX.lock));
 function mixStepAll(dir){
+  if (MIX.lock){ mixStepPins(PREVIEW.data[activeFrame().fgFamily], dir); return; }
   const f = activeFrame(), fam = PREVIEW.data[f.fgFamily], n = fam.list.length;
   pickFgSwatch((clampIndex(f.fgIndex, n) + dir + n) % n);
 }
@@ -1270,6 +1303,7 @@ function mixHueList(fam){
   return fam.list.map((e, i) => i).filter(i => hue(fam.list[i]) === cur);
 }
 function mixStepHue(fam, dir){
+  if (MIX.lock){ mixStepPins(fam, dir); return; }
   const list = mixHueList(fam);
   if (list.length < 2) return;
   const at = list.indexOf(clampIndex(activeFrame().fgIndex, fam.list.length));
@@ -1293,9 +1327,17 @@ function mixUI(){
   stage.classList.toggle("mix-mode", on);
   mixAutoOpen(on && isFsMode());
   stage.classList.toggle("mix-open", document.getElementById("fgFsPanel").classList.contains("open"));
-  const one = on && mixHueList(PREVIEW.data[activeFrame().fgFamily]).length < 2;
+  // другое семейство — замок снят
+  if (MIX.lock && activeFrame() && activeFrame().fgFamily !== MIX.fam){ MIX.lock = false; MIX.pins.clear(); }
+  document.getElementById("mixLock").classList.toggle("on", MIX.lock);
+  document.getElementById("mixName").textContent = on ? activeFrame().fgFamily : "";
+  const fam = on ? PREVIEW.data[activeFrame().fgFamily] : null;
+  const few = on && MIX.lock && mixPinned(fam).length < 2;
+  const one = few || (on && !MIX.lock && mixHueList(fam).length < 2);
   document.getElementById("fsStepBtn").disabled = one;
   document.getElementById("fsStepBackBtn").disabled = one;
+  document.getElementById("fsAllBtn").disabled = few;
+  document.getElementById("fsAllBackBtn").disabled = few;
 }
 document.getElementById("fsAllBtn").addEventListener("click", e => { e.stopPropagation(); mixStepAll(1); });
 document.getElementById("fsAllBackBtn").addEventListener("click", e => { e.stopPropagation(); mixStepAll(-1); });
@@ -2267,7 +2309,7 @@ function blkRemove(j){
   let drag = null, moved = false, mx = 0, my = 0;
   mainPanel.addEventListener("pointerdown", e => {
     moved = false;
-    if (!document.getElementById("stage").classList.contains("mix-mode") || e.target.closest("select, input")) return;
+    if (!document.getElementById("stage").classList.contains("mix-mode") || e.target.closest("select, input, #mixLock")) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, mx: mx, my: my, r: mainPanel.getBoundingClientRect() };
   });
   window.addEventListener("pointermove", e => {
@@ -2488,6 +2530,8 @@ function applyPreviewItems(items){
   }
   buildSelects(); syncFgUI(); syncBgUI(); syncOpacityUI(); applyPlashkaColor(); updateStage(); saveState();
   if (first) openFs();
+  const mix = items.find(it => isMixFam(PREVIEW.data[it.name]));
+  if (mix){ setFgFamily(mix.name); renderBlocks(); }
 }
 
 /* ---------- deleting families (from the reference) ---------- */
