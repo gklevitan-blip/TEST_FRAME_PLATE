@@ -270,8 +270,14 @@
         </div>
       </div>
       <div class="row">
-        <div><label>Шаг</label><input type="number" id="genStep" value="8" step="0.1" placeholder="—"></div>
-        <div><label>Кол-во позиций</label><input type="number" id="genCount" value="8" min="1" max="60"></div>
+        <div>
+          <div class="split-lab"><label>Шаг</label><label>Позиций</label></div>
+          <div class="split"><input type="number" id="genStep" value="8" step="0.1" placeholder="—"><input type="number" id="genCount" value="8" min="1" max="60"></div>
+        </div>
+        <div>
+          <div class="split-lab"><label>Start CR</label><label>End CR</label></div>
+          <div class="split"><input type="text" inputmode="decimal" id="genStartCR" placeholder="—"><input type="text" inputmode="decimal" id="genEndCR" placeholder="—"></div>
+        </div>
       </div>
       <div class="row">
         <div>
@@ -296,7 +302,7 @@
         <button id="showBtn" onclick="showResults()" style="margin-left:auto; background:hsl(48 100% 25%); border-color:hsl(48 100% 25%); color:#fff;">Base</button>
       </div>
       <div class="btn-row" id="cancelRow">
-        <button type="button" id="cancelBuildBtn" onclick="cancelBuild()">Отменить</button>
+        <button type="button" id="cancelBuildBtn" onclick="cancelToDefaults()">Отменить</button>
         <button type="button" id="clearFieldsBtn" onclick="clearFieldsOnly()" style="margin-left:auto; color:#e5484d; border-color:#e5484d; width:38px; padding:9px 0; font-size:15px; line-height:1;">✕</button>
       </div>
       <div class="btn-row hidden" id="returnRow">
@@ -378,7 +384,7 @@
         <input type="number" id="sVal" class="hidden" oninput="onSValInput()" min="10" max="99" step="1" style="width:40px; height:40px; padding:0; text-align:center; -moz-appearance:textfield;">
         </span>
         <button type="button" id="saBtn" style="padding:7px 10px; background:var(--ok-green); border-color:var(--ok-green); color:#fff;" onclick="openSA()" disabled>SA</button>
-        <button type="button" id="endCBtn" style="padding:7px 10px; background:hsl(48 80% 50%); border-color:hsl(48 80% 50%); color:#000;" onmousedown="event.preventDefault()" onclick="openEndC()" disabled>End C°</button>
+        <button type="button" id="endCBtn" style="display:none; padding:7px 10px; background:hsl(48 80% 50%); border-color:hsl(48 80% 50%); color:#000;" onmousedown="event.preventDefault()" onclick="openEndC()" disabled>End C°</button>
         <input type="text" id="endCVal" class="hidden" inputmode="numeric" maxlength="2" oninput="onEndCInput()" onchange="runEndC()" onkeydown="if(event.key==='Enter') this.blur()" style="width:56px; height:40px; padding:0; text-align:center;">
         <span id="endCBusy" class="endc-spin hidden"></span>
         <button type="button" id="resetSBtn" style="padding:7px 10px;" onclick="askResetS()" disabled>Сброс</button>
@@ -388,14 +394,14 @@
       <button type="button" id="revertBtn" aria-label="Вернуть" onclick="pvRevert()" disabled style="width:36px; height:36px; padding:0; flex:none; margin-left:12px; margin-right:auto; display:flex; align-items:center; justify-content:center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
       <div id="plateBox" style="display:flex; align-items:center; gap:8px;">
         <label style="display:flex; align-items:center; gap:6px; color:var(--ink); margin:6px 0; white-space:nowrap;">
-          Контраст
+          CR
         </label>
         <input type="number" id="plateIdx" value="3" min="1" step="1" style="width:56px;" oninput="onPlateChange()" onchange="normalizePlateIdx()">
       </div>
       <div id="fontBox" class="hidden" style="display:flex; align-items:center; gap:8px;">
         <label style="display:flex; align-items:center; gap:6px; color:var(--ink); margin:6px 0; white-space:nowrap;">
           <input type="checkbox" id="fontChk" onchange="onPlateChange()">
-          Контраст FONT
+          CR FONT
         </label>
         <input type="number" id="fontIdx" value="1" min="1" step="1" style="width:56px;" oninput="onPlateChange()" onchange="normalizeFontIdx()">
       </div>
@@ -558,10 +564,10 @@
 </div>
 <div id="saModal" class="modal-overlay hidden">
   <div class="modal-box" style="max-width:340px;">
-    <div class="row" id="saRow" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:end;">
-      <div><label>Шаг контраста</label><input type="text" id="saStep" inputmode="decimal" oninput="document.getElementById('saLast').value=''; saClearErr(); saAutoComma(this, event)" onkeydown="if(event.key==='Enter') runSA()"></div>
-      <div><label>Контраст End</label><input type="text" id="saLast" inputmode="decimal" oninput="document.getElementById('saStep').value=''; saClearErr()" onkeydown="if(event.key==='Enter') runSA()"></div>
-      <div><label>Контраст Start</label><input type="text" id="saStart" inputmode="decimal" oninput="saClearErr(); saAutoComma(this, event)" onkeydown="if(event.key==='Enter') runSA()"></div>
+    <div class="row" id="saRow" style="display:grid; grid-template-columns:1fr; gap:8px; align-items:end;">
+      <div><label>Шаг CR</label><input type="text" id="saStep" inputmode="decimal" oninput="document.getElementById('saLast').value=''; saClearErr(); saAutoComma(this, event)" onkeydown="if(event.key==='Enter') runSA()"></div>
+      <div style="display:none"><label>End CR</label><input type="text" id="saLast" inputmode="decimal" oninput="document.getElementById('saStep').value=''; saClearErr()" onkeydown="if(event.key==='Enter') runSA()"></div>
+      <div style="display:none"><label>Start CR</label><input type="text" id="saStart" inputmode="decimal" oninput="saClearErr(); saAutoComma(this, event)" onkeydown="if(event.key==='Enter') runSA()"></div>
     </div>
     <div id="saMsg" class="hint hidden" style="margin-top:12px; font-size:13px; color:var(--ink);"></div>
     <div class="btn-row" style="justify-content:space-between;">
@@ -1055,7 +1061,7 @@ function renderCompareCols(cols, p){
       : summaryLine(c.hue, c.maxVal !== undefined ? c.maxVal : p.maxVal, c.rows, c.sat !== undefined ? c.sat : p.sat, c.step);
     const sat = c.sat !== undefined ? c.sat : p.sat;
     let html = '<div class="cmp-col"><div class="hint">' + head + '</div>';
-    html += '<table><tr><th>№</th><th></th><th>HEX</th><th>L</th>' + (showS ? '<th>S</th>' : '') + '<th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
+    html += '<table><tr><th>№</th><th></th><th>HEX</th><th>L</th>' + (showS ? '<th>S</th>' : '') + '<th>C*</th>' + (showCR ? '<th>CR</th>' : '') + '</tr>';
     c.rows.forEach((r, i) => {
       html += `<tr><td>${i+1}</td><td><span class="swatch sel" data-c="${ci}" data-i="${i}" style="background:#${r.hex}" onclick="cmpToggle(this)"></span></td><td>${r.hex}</td><td>${r.L}</td>` + (showS ? `<td>${sCell(r, sat)}</td>` : '') + `<td>${r.C.toFixed(1)}</td>` + (showCR ? `<td>${contrastRef(r.hex).toFixed(1)}</td>` : '') + '</tr>';
     });
@@ -1127,7 +1133,6 @@ function buildTable(){
       return;
     }
     step = Number((delta / (count - 1)).toFixed(2));
-    autoWrite('genStep', step);
     if(res.unreachable) showToast('End C* недостижима для этого hue — взят максимум.');
   } else if(!isNaN(endL) && count > 1){
     if(endL < 0 || endL > 255){ showToast('End L должен быть в пределах 0–255.'); return; }
@@ -1137,12 +1142,11 @@ function buildTable(){
       return;
     }
     step = Number((delta / (count - 1)).toFixed(2));
-    autoWrite('genStep', step);
   }
   if(isNaN(step)){ showToast('Выберите шаг, или End L=, или End C*'); return; }
   const rows = buildRows(hue, start, step, count, maxVal, sat);
 
-  if(lastRowsOriginal && computeSignature(hue, maxVal, rows, sat) === computeSignature(lastHue, lastMaxVal, lastRowsOriginal, lastSat)){
+  if(menuCR('genStartCR') === null && menuCR('genEndCR') === null && lastRowsOriginal && computeSignature(hue, maxVal, rows, sat) === computeSignature(lastHue, lastMaxVal, lastRowsOriginal, lastSat)){
     if(returned) returned.dirty = false;
     showToast('Уже создано.');
     return;
@@ -1338,7 +1342,7 @@ function updateSUndoUI(){
   const anyOv = !!lastRows && lastRows.some(x => x.sOv !== undefined);
   if(u) u.disabled = !lastRows || lastRows.length < 2;
   if(r) r.disabled = !(sUndo.length || anyOv || (endBack && endBack.now === lastRowsOriginal));
-  if(p) p.disabled = !lastRows || (!!returned && (!returned.open || returned.dirty));
+  if(p){ p.disabled = !lastRows || (!!returned && !returned.open); p.style.opacity = returned && returned.dirty ? '.45' : ''; }
 }
 function askResetS(){
   if(!lastRows) return;
@@ -1425,7 +1429,7 @@ function onSValInput(){
   const sv = +t, gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   const cur = lastRows[i].sOv !== undefined ? lastRows[i].sOv : gen;
   if(cur === sv) return;
-  saKeep = null;
+
   if(!selUndoDone){ sUndo.push(lastRows.slice()); selUndoDone = true; }
   lastRows = lastRows.map((r, k) => {
     if(k !== i) return r;
@@ -1463,6 +1467,7 @@ function openSA(){
   document.getElementById('saStep').focus();
 }
 function closeSA(){
+  saPrev = null;
   clearTimeout(saDryTimer);
   saPending = null; saCtx = null;
   document.getElementById('saModal').classList.add('hidden');
@@ -1488,7 +1493,7 @@ const saR1 = v => Math.round(v * 10) / 10;
 // Подбор по всей цепочке (динамическое программирование). На каждом переходе допустимы S, дающие шаг
 // в пределах band от желаемого (0.05 — строго, потом 0.1, 0.2). Среди всех допустимых цепочек берётся та, где
 // меньше всего позиций с изменённым S, затем — меньше суммарный уход S от исходного, затем — ближе шаги к желаемому.
-// Финишный контраст (режим «контраст последней») не ограничивает цепочку: если он недостижим, это сообщит saFinish.
+// Финишный CR (режим «контраст последней») не ограничивает цепочку: если он недостижим, это сообщит saFinish.
 // Если допустимой цепочки нет: {ask:true}.
 // dir: 0 — отклонение шага в обе стороны, -1 — только шаги меньше желаемого, +1 — только больше.
 function saSimulate(ctx, band, dir){
@@ -1555,14 +1560,13 @@ function runSA(dry){
   if((step !== null && isNaN(step)) || (last !== null && isNaN(last))){ say('Введите числа, например 0,5.'); return; }
   const start = saNum('saStart');
   if(start !== null && isNaN(start)){ say('Введите числа, например 0,5.'); return; }
-  if(step === null && last === null && start === null){ say('Задайте контраст.'); return; }
+  if(step === null && last === null && start === null){ say('Задайте CR.'); return; }
   // взаимная проверка полей: шаг — не двузначный, финиш — не с нуля
   const stepTxt = document.getElementById('saStep').value.trim(), lastTxt = document.getElementById('saLast').value.trim();
   if((step !== null && stepTxt.split(/[.,]/)[0].replace(/^[+-]/, '').length >= 2) || (last !== null && lastTxt.charAt(0) === '0')){
     msg('Ошибка ввода');
     return;
   }
-  if(!dry && (step !== null || last !== null)) saMemory = step !== null ? {id: 'saStep', text: document.getElementById('saStep').value} : {id: 'saLast', text: document.getElementById('saLast').value};
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   const sList = [];
   for(let v = 10; v <= 99; v++) sList.push(v);
@@ -1602,12 +1606,12 @@ function runSA(dry){
     const best = Math.min(...list.map(err));
     list = list.filter(r => err(r) <= best + 1e-9);
     if(best > 0){
-      const far = `Финишный контраст ${saCtx.last.toFixed(1)} недостижим, получается ${list[0].lastC.toFixed(1)}. `;
+      const far = `Финишный CR ${saCtx.last.toFixed(1)} недостижим, получается ${list[0].lastC.toFixed(1)}. `;
       if(list.length > 1){ saOffer(list, far); return; }
       if(dry) return;
       document.getElementById('saNearBtn').textContent = 'Применить';
       saPending = list;
-      msg(`Финишный контраст ${saCtx.last.toFixed(1)} недостижим, получается ${list[0].lastC.toFixed(1)}.`);
+      msg(`Финишный CR ${saCtx.last.toFixed(1)} недостижим, получается ${list[0].lastC.toFixed(1)}.`);
       saButtons('confirm');
       return;
     }
@@ -1637,19 +1641,6 @@ function saRows(rows, picks){
     return nr;
   });
 }
-// «!» у одного варианта: шаги в первых четырёх позициях больше; при равных — больше числа S
-function saRank(rows){
-  const c = rows.map(r => saR1(contrastRef(r.hex))), n = c.length;
-  const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
-  const first = Math.abs(c[0] - c[Math.min(3, n - 1)]);
-  const last = Math.abs(c[Math.max(0, n - 4)] - c[n - 1]);
-  return [first - last > 0.001 ? 1 : 0, Math.round(first * 10), rows.reduce((a, r) => a + (r.sOv !== undefined ? r.sOv : gen), 0)];
-}
-function saBest(list){
-  const ranks = list.map(saRank);
-  const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
-  return ranks.reduce((best, r, i) => cmp(r, ranks[best]) > 0 ? i : best, 0);
-}
 let saDryTimer = 0;
 document.getElementById('saRow').addEventListener('input', () => {
   clearTimeout(saDryTimer);
@@ -1661,7 +1652,7 @@ function addVariants(list){
   if(returned && (!returned.open || returned.dirty)){ showToast('Сначала нажмите «Построить».'); return; }
   if(selMode){ selMode = false; selChecked.clear(); updateSelUI(); }
   saView = {base: lastRows, items: list.map(v => saRows(lastRows, v.picks)), idx: 0,
-            keep: {step: saCtx.step, last: saCtx.last, start: saCtx.start, hue: lastHue, mode}};
+            keep: saKeep};
   closeSA();
   rerenderTable();
   document.getElementById('genOut').scrollIntoView({block: 'nearest'});
@@ -1693,26 +1684,30 @@ function svApply(){
   const view = saView, base = lastRows, undo = sUndo.slice();
   const stem = nameStem(pvNumberName(lastHue, null));
   saKeep = view.keep;
+  const dups = [];
   const fresh = view.items.map(rows => ({rows, sig: computeSignature(lastHue, lastMaxVal, rows, lastSat)}))
-    .filter(v => !previewItems.some(x => !x.guest && x.sig === v.sig));
-  const best = fresh.length > 1 ? saBest(fresh.map(v => v.rows)) : -1;
+    .filter(v => {
+      const same = previewItems.find(x => !x.guest && x.sig === v.sig);
+      if(same) dups.push(pvEffName(same));
+      return !same;
+    });
   let firstId = null;
   const n = fresh.length;
   fresh.forEach((v, i) => {
-    const name = stem + '(' + (i + 1) + (i === best ? '!' : '') + ')' + (mode === 'subs' ? SUB_SFX : '');
+    const name = stem + '(' + (i + 1) + ')' + (mode === 'subs' ? SUB_SFX : '');
     lastRows = v.rows; sUndo = undo.concat([base.slice()]);
     const id = previewNextId++;
-    previewItems.push(pvMake(id, name, v.sig));
+    previewItems.push(pvMake(id, name, v.sig)); pvFresh.add(id);
     if(firstId === null) firstId = id;
   });
   lastRows = base; sUndo = undo;
   saView = null;
-  if(!n){ rerenderTable(); showToast('Такие ряды уже есть в Previews.'); return; }
+  if(!n){ rerenderTable(); showToast('Такие ряды уже есть в Previews: ' + dups.join(', ') + '.'); return; }
   savePreview();
   if(returned) exitReturn();
   clearFirstScreen();
   openPreview(firstId);
-  showBanner('В Previews вариантов: ' + n);
+  showBanner('В Previews вариантов: ' + n + (dups.length ? '. Уже есть: ' + dups.join(', ') : ''));
 }
 let bannerTimer = 0;
 function showBanner(text){
@@ -1727,7 +1722,7 @@ function saFinish(res){
   if(saCtx.last !== null && Math.abs(res.lastC - saCtx.last) > 0.05 + 1e-9){
     saPending = res.picks;
     document.getElementById('saNearBtn').textContent = 'Применить';
-    saMessage(`Финишный контраст ${f1(saCtx.last)} недостижим, получается ${f1(res.lastC)}.`);
+    saMessage(`Финишный CR ${f1(saCtx.last)} недостижим, получается ${f1(res.lastC)}.`);
     saButtons('confirm');
     return;
   }
@@ -1738,6 +1733,7 @@ function saFinish(res){
 }
 function applySANearest(){
   if(!saPending) return;
+  if(saPrev){ const d = saPrev.draft; saPrev = null; putState(d); }
   if(saPending.length && saPending[0].picks){
     if(saPending.length > 1){ addVariants(saPending); return; }
     saPending = saPending[0].picks;
@@ -1746,25 +1742,88 @@ function applySANearest(){
   closeSA();
   showToast('S подобраны.');
 }
-// Заданное в SA значение повторяется после «Построить» с новыми L
+// Start CR / End CR из меню (сохраняются вместе с семьёй)
 let saKeep = null;
+let saAutoRun = false;
+function menuCR(id){
+  const t = document.getElementById(id).value.trim().replace(',', '.');
+  return t === '' || isNaN(Number(t)) ? null : Number(t);
+}
+function fillCR(a){
+  if(a && a.cE != null) document.getElementById('genEndC').value = a.cE;
+  ['crS','crE'].forEach((k, i) => {
+    document.getElementById(i ? 'genEndCR' : 'genStartCR').value = a && a[k] !== undefined && a[k] !== null ? a[k] : '';
+  });
+}
+async function endByC(crS, crE, cE, prev){
+  const row0 = lastRows[0], gen = Math.round(lastSat * 100);
+  if(crS !== null){
+    let best = null;
+    for(let v = gen; v >= 10; v--){
+      const r = rowWithSat(lastHue, row0.L, v / 100, lastMaxVal), d = Math.abs(saR1(contrastRef(r.hex)) - crS);
+      if(!best || d < best.d - 1e-9) best = {d, v, r};
+    }
+    if(best.v !== gen) best.r.sOv = best.v;
+    lastRows = [best.r, ...lastRows.slice(1)];
+  }
+  const draftBase = lastRowsOriginal;
+  rerenderTable();
+  Object.assign(saKeep, {step: null, last: crE, start: null});
+  endCLast = '';
+  const wait = runEndC(cE);
+  document.getElementById('genOut').innerHTML = genTable(lastHue, lastMaxVal, prev.lastRows, lastSat, prev.lastStep, false);
+  await wait;
+  const el = id => document.getElementById(id);
+  const shown = {title: el('endCTitle').innerHTML, items: el('endCItems').innerHTML, found: endCFound.slice(), open: !el('endCDrop').classList.contains('hidden')};
+  putState(prev);
+  if(shown.open){
+    shown.found.forEach(f => { if(f.base === draftBase) f.base = f.base.map(r => ({...r})); });
+    el('endCTitle').innerHTML = shown.title; el('endCItems').innerHTML = shown.items;
+    endCFound = shown.found; endCFor = endCKey();
+    el('endCDrop').classList.remove('hidden');
+  }
+}
+// Сначала обычный ряд, затем S под заданный CR (L не двигается)
+function takeState(){ return {lastRows, lastRowsOriginal, lastStep, lastStepOriginal, sUndo: sUndo.slice()}; }
+function putState(st){
+  ({lastRows, lastRowsOriginal, lastStep, lastStepOriginal} = st);
+  sUndo = st.sUndo.slice();
+  rerenderTable(); updateSUndoUI();
+}
+let saPrev = null;
 function onBuildClick(){
-  const before = lastRows;
+  const before = lastRows, beforeHue = lastHue;
+  const old = before ? takeState() : null, userStep = parseFloat(document.getElementById('genStep').value);
   buildTable();
-  const k = saKeep;
-  if(!k || !lastRows || lastRows === before) return;
-  if(k.hue !== lastHue || k.mode !== mode){ saKeep = null; return; }
-  if(lastRows.length < 2 || !saRefAvailable()) return;
+  if(!lastRows || lastRows === before) return;
+  const crS = menuCR('genStartCR'), crE = menuCR('genEndCR');
+  const cE = menuCR('genEndC');
+  saKeep = crS === null && crE === null ? null : {crS, crE, cE};
+  if(!saKeep || lastRows.length < 2 || !saRefAvailable()) return;
+  // пустой End CR: финиш остаётся тем, каким был
+  let end = lastRows[lastRows.length-1];
+  if(before && beforeHue === lastHue && before[before.length-1].L === end.L) end = before[before.length-1];
+  // пока не выбрано, виден прежний ряд (если его не было — обычный по Hue, L и шагу)
+  let prev = old;
+  if(!prev){
+    const rows = buildRows(lastHue, lastRows[0].L, userStep || 8, lastRows.length, lastMaxVal, lastSat);
+    prev = {lastRows: rows, lastRowsOriginal: rows.map(r => ({...r})), lastStep: userStep || 8, lastStepOriginal: userStep || 8, sUndo: []};
+  }
+  if(cE !== null){ endByC(crS, crE ?? saR1(contrastRef(end.hex)), cE, prev); return; }
   openSA();
-  document.getElementById('saStep').value = k.step ?? '';
-  document.getElementById('saLast').value = k.last ?? '';
-  if(k.start !== null && k.start !== undefined) document.getElementById('saStart').value = k.start;
-  saAuto = true;
-  try{ runSA(); } finally { saAuto = false; }
+  document.getElementById('saStart').value = (crS ?? saR1(contrastRef(lastRows[0].hex))).toString();
+  document.getElementById('saLast').value = (crE ?? saR1(contrastRef(end.hex))).toString();
+  saAutoRun = true;
+  try{ saAuto = true; runSA(); } finally { saAuto = false; saAutoRun = false; }
   if(document.activeElement) document.activeElement.blur();
+  if(!document.getElementById('saModal').classList.contains('hidden')){
+    saPrev = prev;
+    const draft = takeState(), html = document.getElementById('genOut').innerHTML;
+    putState(prev);
+    saPrev = {prev, draft};
+  }
 }
 function applySA(picks){
-  if(saCtx) saKeep = {step: saCtx.step, last: saCtx.last, start: saCtx.start, hue: lastHue, mode};
   const gen = Math.round((lastSat === undefined ? 1 : lastSat) * 100);
   sUndo.push(lastRows.slice());
   lastRows = lastRows.map((r, i) => {
@@ -1808,12 +1867,12 @@ function openEndC(){
   el('endCVal').classList.remove('hidden');
   el('endCVal').focus();
 }
-async function runEndC(){
+async function runEndC(forced){
   const el = id => document.getElementById(id);
   const raw = el('endCVal').value.trim();
   clearTimeout(endCTimer);
-  if(!/^[1-9]\d$/.test(raw) || raw === endCLast) return;
-  const target = Number(raw);
+  if(forced === undefined && (!/^[1-9]\d$/.test(raw) || raw === endCLast)) return;
+  const target = forced ?? Number(raw);
   if(!(target > 0)){ showToast('Введите число.'); return; }
   endCLast = raw;
   const run = ++endCRun, key = endCKey();
@@ -1839,18 +1898,26 @@ async function runEndC(){
   }
   // сначала с наименьшим снижением S
   list.sort((a, b) => b.lastS - a.lastS || Math.abs(a.C - target) - Math.abs(b.C - target));
+  const byEnd = new Map();
+  list.forEach(f => byEnd.has(f.endL) ? byEnd.get(f.endL).push(f) : byEnd.set(f.endL, [f]));
+  list = [...byEnd.values()].map(a => ({...a[0], alts: a.map(f => f.rows)}));
   endCFound = list;
   endCFor = key;
   el('endCTitle').textContent = title;
   el('endCItems').innerHTML = list.map((f, i) =>
-    `<button type="button" onclick="pickEndC(${i})">L=${f.endL}  C° ${f.C.toFixed(1)}  S=${f.lastS}%${f.miss ? '\nконтраст не выдержан' : ''}</button>`).join('');
+    `<button type="button" onclick="pickEndC(${i})">L=${f.endL}  C° ${f.C.toFixed(1)}  S=${f.lastS}%${f.miss ? '\nCR не выдержан' : ''}</button>`).join('');
   el('endCDrop').classList.remove('hidden');
   el('endCDrop').scrollIntoView({block: 'nearest'});
 }
 function pickEndC(i){
   const f = endCFound[i], same = endCFor === endCKey();
   endCHide();
-  if(f && same) applyEndC(f);
+  if(!f || !same) return;
+  applyEndC(f);
+  if(f.alts.length > 1){
+    saView = {base: lastRows, items: f.alts, idx: 0, keep: saKeep};
+    rerenderTable();
+  }
 }
 async function findEndC(target, run){
   const cur = lastRows, n = cur.length, row0 = cur[0], start = row0.L;
@@ -1879,17 +1946,21 @@ async function findEndC(target, run){
     const step = Number(((endL - start) * rowDir() / (n - 1)).toFixed(2));
     const base = buildRows(lastHue, start, step, n, lastMaxVal, lastSat);
     if(base.length !== n) continue;
-    let picks, miss = 0;
+    let chains = [];
     if(sa){
       const ctx = {rows: [row0, ...base.slice(1)], step: sa.step, last: sa.last, gen, sList, c0: saR1(contrastRef(row0.hex))};
-      let res = saSimulate(ctx, 0.05);
-      if(res.ask){ res = saSimulate(ctx, 0.1, 0); }
-      if(res.ask) continue;
-      picks = res.picks;
-      if(sa.last !== null && Math.abs(res.lastC - sa.last) > 0.15) miss = 1;
+      const exact = saSimulate(ctx, 0.05);
+      const results = exact.ask ? [0, -1, 1].map(dir => saSimulate(ctx, 0.1, dir)) : [exact];
+      const seen = new Set();
+      results.forEach(res => {
+        if(res.ask || seen.has(res.picks.join())) return;
+        seen.add(res.picks.join());
+        chains.push({picks: res.picks, miss: sa.last !== null && Math.abs(res.lastC - sa.last) > 0.15 ? 1 : 0});
+      });
     } else {
-      picks = cur.slice(1).map(r => r.sOv !== undefined ? r.sOv : gen);
+      chains = [{picks: cur.slice(1).map(r => r.sOv !== undefined ? r.sOv : gen), miss: 0}];
     }
+    for(const {picks, miss} of chains){
     const rows = base.map((r, i) => {
       if(i === 0) return {...row0};
       const sv = picks[i - 1];
@@ -1899,17 +1970,17 @@ async function findEndC(target, run){
       return nr;
     });
     out.push({rows, base, step, endL, C: rows[n-1].C, miss, lastS: picks[n-2]});
+    }
   }
   return out;
 }
 function applyEndC(f){
   const el = id => document.getElementById(id);
   if(!endBack || endBack.now !== lastRowsOriginal){
-    endBack = {orig: lastRowsOriginal, step: lastStepOriginal, fields: ['genStep','genEndL','genEndC'].map(id => [id, el(id).value])};
+    endBack = {orig: lastRowsOriginal, step: lastStepOriginal, fields: ['genStep','genEndL','genEndC','genStartCR','genEndCR'].map(id => [id, el(id).value])};
   }
-  el('genEndC').value = '';
-  el('genEndL').value = f.endL;
-  autoWrite('genStep', f.step);
+  el('genEndC').value = saKeep && saKeep.cE != null ? saKeep.cE : '';
+  if(!(saKeep && saKeep.cE != null)) el('genEndL').value = f.endL;
   endBack.now = lastRowsOriginal = f.base;
   lastStep = lastStepOriginal = f.step;
   lastRows = f.rows;
@@ -1930,7 +2001,6 @@ function selectCancel(){
     if(returned) builtKey = paramsKey();
     updateBuildBtn();
   }
-  saKeep = null;
   sUndo = [];
   selMode = false; selChecked.clear(); updateSelUI();
   lastRows = lastRowsOriginal.map(r => ({...r}));
@@ -1941,7 +2011,7 @@ function selectCancel(){
 /* ---------- «Построить» ---------- */
 let builtKey = null;
 function paramsKey(){
-  return ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat'].map(id => document.getElementById(id).value).join('|');
+  return ['genHue','genStart','genStep','genCount','genEndL','genEndC','genStartCR','genEndCR','genMax','genSat'].map(id => document.getElementById(id).value).join('|');
 }
 function updateBuildBtn(){
   const b = document.getElementById('buildBtn');
@@ -1955,9 +2025,22 @@ function updateBuildBtn(){
 function clearFieldsOnly(){
   if(returned) return;
   cancelBuild();
-  ['genHue','genStart','genEndL','genEndC'].forEach(id => { document.getElementById(id).value = ''; });
+  ['genHue','genStart','genEndL','genEndC','genStartCR','genEndCR'].forEach(id => { document.getElementById(id).value = ''; });
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
+  ['genStep','genCount','genMax','genSat'].forEach(id => { const el = document.getElementById(id); el.value = el.defaultValue; });
+  document.getElementById('genHue').dispatchEvent(new Event('input', {bubbles: true}));
   setImportApplied(false);
+  updateBuildBtn();
+}
+function cancelToDefaults(){
+  const hue = document.getElementById('genHue').value, L = document.getElementById('genStart').value;
+  cancelBuild();
+  ['genStep','genCount','genMax','genSat'].forEach(id => { const el = document.getElementById(id); el.value = el.defaultValue; });
+  ['genEndL','genEndC','genStartCR','genEndCR'].forEach(id => { document.getElementById(id).value = ''; });
+  delete document.getElementById('genEndC').dataset.user;
+  Object.keys(autoFill).forEach(k => delete autoFill[k]);
+  saKeep = null;
+  [['genHue', hue], ['genStart', L]].forEach(([id, v]) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); });
   updateBuildBtn();
 }
 function cancelBuild(){
@@ -1982,7 +2065,7 @@ function genTable(hue, maxVal, rows, sat, step, picking){
   let html = `<div class="hint" style="margin-bottom:8px;">${srcBadge()}${summaryLine(hue, maxVal, rows, sat, step)}</div>`;
   const showCR = (mode === 'fonts' && !!findRefPlateSet()) || (mode === 'plates' && document.getElementById('fontChk').checked && !!findRefFontSet());
   const anyS = picking || rows.some(r => r.sOv !== undefined);
-  html += '<table><tr><th>№</th>' + (anyS ? '<th></th>' : '') + '<th></th><th>HEX</th><th>L</th><th>CIE L*</th><th>C*</th>' + (showCR ? '<th>Контраст</th>' : '') + '</tr>';
+  html += '<table><tr><th>№</th>' + (anyS ? '<th></th>' : '') + '<th></th><th>HEX</th><th>L</th><th>CIE L*</th><th>C*</th>' + (showCR ? '<th>CR</th>' : '') + '</tr>';
   rows.forEach((r, i) => {
     const sw = picking
       ? `<span class="swatch sel${selChecked.has(i) ? ' on' : ''}" style="background:#${r.hex}" onclick="toggleSel(${i}, this)"></span>`
@@ -2819,7 +2902,7 @@ function showSelect(){
 function captureFirstScreen(){
   const g = id => document.getElementById(id);
   const vals = {};
-  ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat','plateIdx','fontIdx'].forEach(id => vals[id] = g(id).value);
+  ['genHue','genStart','genStep','genCount','genEndL','genEndC','genStartCR','genEndCR','genMax','genSat','plateIdx','fontIdx'].forEach(id => vals[id] = g(id).value);
   return {
     vals,
     fontChk: g('fontChk').checked,
@@ -2876,9 +2959,11 @@ function populateFromSet(s){
   g('genStart').value = s.rows[0].L;
   g('genStep').value = (s.step === null || s.step === undefined) ? '' : s.step;
   g('genCount').value = s.rows.length;
+  fillCR(s.sa);
   g('genEndL').value = s.rows[s.rows.length-1].L;
   g('genEndC').value = s.rows[s.rows.length-1].C.toFixed(1);
   if(returned) returned.exact = {end: s.rows[s.rows.length-1].C, endTxt: g('genEndC').value};
+  if(s.rows[s.rows.length-1].sOv !== undefined) g('genEndC').value = '';
   g('genMax').value = s.maxVal;
   g('genSat').value = Math.round(s.sat * 10000) / 100;
   dropEndFields(s.rows, s.step);
@@ -3014,7 +3099,7 @@ document.getElementById('selectScreen').addEventListener('input', e => {
   if(returned && returned.open){
     if(e.target.id === 'genStep'){ document.getElementById('genEndC').value = ''; document.getElementById('genEndL').value = ''; }
   }
-  if(returned && returned.open && ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat'].includes(e.target.id)) returned.dirty = true;
+  if(returned && returned.open && ['genHue','genStart','genStep','genCount','genEndL','genEndC','genStartCR','genEndCR','genMax','genSat'].includes(e.target.id)) returned.dirty = true;
 });
 
 
@@ -3048,6 +3133,7 @@ function updateStartC(){
     }catch(e){ t = ''; }
   }
   const el = g('genStartC');
+  if(lastRows && lastHue === hue && lastRows[0].L === start) t = lastRows[0].C.toFixed(1);
   if(el.value !== t) el.value = t;
 }
 document.getElementById('selectScreen').addEventListener('input', updateStartC);
@@ -3092,7 +3178,7 @@ function clearFirstScreen(){
   lastRows = null; lastRowsOriginal = null;
   lastHue = null; lastMaxVal = null; lastSat = 1.0; lastStep = null; lastStepOriginal = null;
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
-  ['genHue','genStart','genEndL','genEndC'].forEach(id => { g(id).value = ''; });
+  ['genHue','genStart','genEndL','genEndC','genStartCR','genEndCR'].forEach(id => { g(id).value = ''; });
   g('genStep').value = mode === 'plates' ? 5 : mode === 'subs' ? 6 : 8;
   g('genCount').value = mode === 'plates' ? 7 : mode === 'subs' ? 12 : 8;
   g('genMax').value = 255;
@@ -3109,7 +3195,7 @@ function clearFirstScreen(){
 function pvSnap(){
   const g = id => document.getElementById(id);
   const vals = {};
-  ['genHue','genStart','genStep','genCount','genEndL','genEndC','genMax','genSat','plateIdx','fontIdx'].forEach(id => vals[id] = g(id).value);
+  ['genHue','genStart','genStep','genCount','genEndL','genEndC','genStartCR','genEndCR','genMax','genSat','plateIdx','fontIdx'].forEach(id => vals[id] = g(id).value);
   return {
     vals, fontChk: g('fontChk').checked,
     lastRowsOriginal: lastRowsOriginal.map(r => ({...r})), lastStepOriginal,
@@ -3159,18 +3245,19 @@ async function sendToPreview(){
   const mk = (id, name) => pvMake(id, name, sig);
   const fromGuest = (!fromReturn && pvEdit && pvEdit.guest) ? pvEdit : null;
   if(fromGuest){
-    if(rowsKey(lastRows) === fromGuest.key){ showToast('Изменений нет.'); focusId = fromGuest.id; }
+    if(rowsKey(lastRows) === fromGuest.key){ showToast('Такой ряд уже есть в Previews: ' + pvEffName(fromGuest) + '.'); return; }
     else if(existing){ showToast('Такой ряд уже есть в Previews: ' + pvEffName(existing) + '.'); return; }
     else {
       const nid = previewNextId++;
       previewItems.push(mk(nid, pvNumberName(lastHue, null)));
-      focusId = nid;
+      focusId = nid; pvFresh.add(nid);
       savePreview();
     }
   } else if(edit){
     // правится ряд, возвращённый из Preview: речь всегда о нём
     if(existing === edit){
-      showToast('Изменений нет.');
+      showToast('Такой ряд уже есть в Previews: ' + pvEffName(existing) + '.');
+      return;
     } else if(existing){
       showToast('Такой ряд уже есть в Previews: ' + pvEffName(existing) + '.');
       return;
@@ -3182,20 +3269,20 @@ async function sendToPreview(){
         const nm = Number(lastHue) === Number(edit.hue) && /_\d+/.test(nameStem(edit.name || '')) ? edit.name.replace('!)', ')') : pvNumberName(lastHue, edit);
         previewItems = previewItems.filter(x => x !== edit);
         previewItems.push(mk(edit.id, nm));
-        focusId = edit.id;
+        focusId = edit.id; pvFresh.add(edit.id);
       } else {
         const nid = previewNextId++;
         previewItems.push(mk(nid, pvNumberName(lastHue, null)));
-        focusId = nid;
+        focusId = nid; pvFresh.add(nid);
       }
       savePreview();
     }
   } else if(!existing){
     const nid = previewNextId++;
     previewItems.push(mk(nid, pvNumberName(lastHue, null)));
-    focusId = nid;
+    focusId = nid; pvFresh.add(nid);
     savePreview();
-  }
+  } else { showToast('Такой ряд уже есть в Previews: ' + pvEffName(existing) + '.'); return; }
   if(fromReturn) exitReturn();
   clearFirstScreen();
   openPreview(focusId);
@@ -3222,7 +3309,9 @@ function openPreview(focusId){
   const fid = (typeof focusId === 'number') ? focusId : pvFocusId();
   if(fid !== null && fid !== undefined) scrollToEl('pvblock-' + fid);
 }
+const pvFresh = new Set();
 function closePreview(){
+  if(pvFresh.size){ pvFresh.clear(); renderPreview(); }
   pvHexSet(false);
   pvcReset();
   document.getElementById('previewScreen').classList.add('hidden');
@@ -3622,7 +3711,7 @@ function renderPreview(){
     if(s.guest) guestSov(s);
     const params = s.guest ? escHtml(noMax(s.paramsText || ('hue=' + s.hue))) : summaryLine(s.hue, s.maxVal, s.rows, s.sat, s.step);
     const nameHtml = (s.name ? '<b>' + escHtml(s.name) + '</b>' : '') + (s.guest ? (s.name ? ' ' : '') + pvBadges(s) : '');
-    const header = (nameHtml ? nameHtml + ' — ' : '') + params;
+    const header = (nameHtml ? nameHtml + ' — ' : '') + params + (pvFresh.has(s.id) ? ' <span style="color:#ff4d4d;font-weight:300;">new</span>' : '');
     const isOpen = pvExpanded.has(s.id);
     const crIdx = isOpen ? pvCrIdx(s.id) : null;
     const n = s.rows.length;
@@ -3682,7 +3771,9 @@ function pvRevert(){
 }
 function pvRestoreSA(s){
   const sa = s.guest ? s.data && s.data.sa : s.sa;
-  saKeep = sa ? {...sa, hue: lastHue, mode} : null;
+  saKeep = sa && (sa.crS !== undefined || sa.crE !== undefined) ? {...sa} : null;
+  fillCR(saKeep);
+  if(returned && builtKey !== null) builtKey = paramsKey();
 }
 function pvApply(s){
   const src = JSON.parse(JSON.stringify(s));
@@ -4561,7 +4652,7 @@ function cancelImport(){
   const pl = mode === 'plates';
   const g = id => document.getElementById(id);
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
-  ['genHue','genStart','genEndL','genEndC'].forEach(id => { g(id).value = ''; });
+  ['genHue','genStart','genEndL','genEndC','genStartCR','genEndCR'].forEach(id => { g(id).value = ''; });
   g('genMax').value = 255;
   g('genSat').value = 100;
   g('genStep').value = pl ? 5 : 8;
@@ -4900,7 +4991,7 @@ function setMode(m){
   document.getElementById('refCheckRow').classList.add('hidden');
   builtKey = null;
   Object.keys(autoFill).forEach(k => delete autoFill[k]);
-  ['genHue','genEndL','genEndC'].forEach(id => { document.getElementById(id).value = ''; });
+  ['genHue','genEndL','genEndC','genStartCR','genEndCR'].forEach(id => { document.getElementById(id).value = ''; });
   setImportApplied(false);
   const st = document.getElementById('genStart');
   if(st.value !== '' && !validStartL(parseFloat(st.value))) st.value = '';
